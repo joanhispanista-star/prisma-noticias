@@ -193,6 +193,13 @@ if(ok){ ck('los cuatro compilan y corren en el mismo ámbito',true);
         ck('la lista de verificadores es la misma en la app y en el robot', enApp===enRobot && R.VERIFICADORES.length===10, enApp===enRobot?'':'app: '+enApp+' / robot: '+enRobot);
         ck('La Silla apunta a su Detector, no a todo el medio', R.VERIFICADORES.some(v=>v[0]==='lasillavacia.com/detector-de-mentiras'));
         ck('las páginas de índice no pasan por desmentidos', ['Chequeos: Inchequeable (página 3)','calabazas Archives','Article List – Page 3'].every(t=>R.ES_INDICE.test(t)) && !R.ES_INDICE.test('Es falso que el agua con limón cure el dengue') && !R.ES_INDICE.test('Did Texas have more registered voters than adult citizens?'));
+        // un medio de mentira: a la 1 se llega en dos saltos; la 2 da vueltas; la 3 manda a un contador; la 4 no contesta; las demás no se preguntan
+        const manda={'https://u.co/resizer/A=/1.jpg':'https://www.u.co/resizer/A=/1.jpg','https://www.u.co/resizer/A=/1.jpg':'https://n.co/resizer/v2/1.jpg?auth=9','https://u.co/resizer/B=/2.jpg':'/resizer/B=/2.jpg','https://u.co/resizer/C=/3.jpg':'https://b.scorecardresearch.com/p'}, vistas=[];
+        const fs5=['https://u.co/resizer/A=/1.jpg','https://u.co/resizer/B=/2.jpg','https://u.co/resizer/C=/3.jpg','https://caido.co/resizer/D=/4.jpg','https://a.co/f.jpg','https://n.co/resizer/v2/6.jpg?auth=1',''].map(img=>({img,link:'https://u.co/nota'})), antes=fs5.map(x=>x.img);
+        const cta=await R.seguirFotos(fs5,async(u,o)=>{ vistas.push(o.method+' '+o.redirect+' '+new URL(u).host); if(/caido/.test(u)) throw new TypeError('sin red'); return {headers:{get:()=>manda[u]||null}}; });
+        ck('la foto firmada queda con la dirección que se deja pedir en pequeño', fs5[0].img==='https://n.co/resizer/v2/1.jpg?auth=9'&&require(path.join(DIR,'historias.js')).fotoChica(fs5[0].img,400)==='https://n.co/resizer/v2/1.jpg?auth=9&width=400'&&cta.firmadas===4&&cta.listas===1, fs5[0].img+' '+JSON.stringify(cta));
+        ck('si el medio no contesta, da vueltas o manda a otra parte, queda la suya', fs5.slice(1).every((x,i)=>x.img===antes[i+1]), fs5.slice(1).map(x=>x.img).join(', '));
+        ck('y se pregunta sin bajar ninguna foto, solo por las firmadas', vistas.length>0&&vistas.every(v=>/^HEAD manual /.test(v)&&!/ (a|n)\.co$/.test(v)), [...new Set(vistas)].join(', '));
         ck('basura no lo tumba', R.leerFeed('<html>no soy un feed</html>','m3').length===0 && R.leerFeed('','m3').length===0);
       }
       ck('la app lee el archivo del robot', appSrcRaw.includes('raw.githubusercontent.com/joanhispanista-star/prisma-noticias/datos/titulares.json'));

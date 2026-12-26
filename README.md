@@ -55,6 +55,9 @@ tamaño en que se va a ver (`fotoChica`, en `historias.js`), con la original de 
 el 25-dic-2026 con 0,4 Mbps: la primera visita pasa de 23 a 17 segundos, y la del que vuelve al
 otro día, de 7,9 a 1,8. Las fotos de la portada, de 1.422 a 665 KB; y bajándola hasta el final en
 un teléfono, de 6.057 a 1.036 (26-dic-2026, con las reglas de 16 sistemas de fotos en `CHICAS`).
+Hay medios que publican la dirección firmada de la foto grande, que no deja pedir otro tamaño (El
+Universo, El Financiero): el robot pregunta a dónde manda, sin bajarla, y guarda la que sí deja
+(`seguirFotos`).
 
 ## Cómo se decide qué sale en “En vivo”
 No por fama ni por el título de la emisión: **por el reloj**. Las herramientas

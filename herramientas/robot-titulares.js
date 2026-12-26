@@ -212,6 +212,35 @@ async function pedir(url, comoLaApp) {
   finally { clearTimeout(to); }
 }
 
+/* La foto que solo se dejaba pedir grande. El Universo y El Financiero publican la dirección
+   vieja de su sistema de fotos (/resizer/<firma>=/…), que contesta 403 si se le pide otro ancho:
+   el 26-dic-2026 una sola pesaba 1,2 MB en la portada del teléfono, más que todas las demás
+   juntas. Esa dirección manda a la nueva (/resizer/v2/…?auth=…), que sí deja (fotoChica, en
+   historias.js). El navegador no puede ver a dónde manda sin bajarla; aquí se pregunta solo por
+   la cabecera. Si el medio no contesta, queda la dirección que él publicó. */
+const FIRMADA = /^https:\/\/[^/]+\/resizer\/(?!v2\/)[^/]+=\//, NUEVA = /^https:\/\/[^/]+\/resizer\/v2\//;
+async function aDondeManda(url, traer = fetch) {
+  let u = url;
+  for (let salto = 0; salto < 4; salto++) {
+    const c = new AbortController(); const to = setTimeout(() => c.abort(), ESPERA);
+    try {
+      const r = await traer(u, { method: 'HEAD', redirect: 'manual', signal: c.signal, headers: { 'User-Agent': UA } });
+      const l = r.headers.get('location'); if (!l) return url;
+      u = new URL(l, u).href; if (NUEVA.test(u)) return u;
+    } catch (e) { return url; }
+    finally { clearTimeout(to); }
+  }
+  return url;
+}
+async function seguirFotos(items, traer) {
+  const l = items.filter(a => FIRMADA.test(a.img || '')); let i = 0, listas = 0;
+  await Promise.all(Array.from({ length: 5 }, async () => { while (i < l.length) {
+    const a = l[i++], u = fotoDe(await aDondeManda(a.img, traer), a.link);
+    if (u && u !== a.img) { a.img = u; listas++; }
+  } }));
+  return { firmadas: l.length, listas };
+}
+
 async function medio(o) {
   let ultimo = 'sin RSS en el catálogo';
   for (const url of (o.rss || [])) {
@@ -245,6 +274,7 @@ async function main() {
 
   const con = res.filter(r => r.items.length), sin = res.filter(r => !r.items.length);
   const items = con.flatMap(r => r.items);
+  const fotos = await seguirFotos(items);
 
   // los videos van después y con menos prisa: a YouTube no le gustan las ráfagas
   const conCanal = CAT.filter(o => o.yt), canales = []; let j = 0;
@@ -274,6 +304,7 @@ async function main() {
   console.log('  medios con noticias : ' + con.length + ' de ' + CAT.length + '   (' + (con.length - porGoogle) + ' por su RSS, ' + porGoogle + ' por Google News)');
   console.log('  titulares           : ' + items.length);
   console.log('  con foto            : ' + Math.round(items.filter(a => a.img).length / (items.length || 1) * 100) + ' %');
+  console.log('  fotos firmadas      : ' + fotos.firmadas + ', y ' + fotos.listas + ' ya se dejan pedir en pequeño');
   console.log('  se leen en directo  : ' + doc.directos.length + ' (la app los refresca al abrirse)');
   console.log('  letras rotas        : ' + items.filter(a => /\uFFFD|ï¿½|[ÃÂ][\u0080-\u00BF]/.test(a.title + a.desc)).length);
   console.log('  shorts              : ' + shorts.length + ' de ' + new Set(shorts.map(v => v.outlet)).size + ' canales');
@@ -293,4 +324,4 @@ async function main() {
   if (con.length < 60) { console.error('✖ Solo ' + con.length + ' medios: no se publica esta vuelta.'); process.exit(1); }
 }
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
-module.exports = { leerFeed, leerVideos, leerGoogle, decodificar, VERIFICADORES, ES_INDICE, texto, foto };
+module.exports = { leerFeed, leerVideos, leerGoogle, decodificar, VERIFICADORES, ES_INDICE, texto, foto, seguirFotos };
