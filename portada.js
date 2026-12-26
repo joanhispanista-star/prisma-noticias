@@ -108,11 +108,14 @@ function ejeHtml(n){
    ============================================================ */
 /* El titular que da la cara por el grupo: entre los cuatro más parecidos a lo que
    dicen todos (y en el idioma del lector, si lo hay), el que se lee mejor. Es la
-   misma cuenta que usa el Canal: mide mayúsculas y separadores, no el tema. */
+   misma cuenta que usa el Canal: mide mayúsculas y separadores, no el tema. En la
+   prensa mexicana «EU» es Estados Unidos y en el resto del mundo es la Unión Europea:
+   ese titular no puede ir solo en la portada si hay otro. */
+const confunde=a=>/\bEU\b/.test(a.title)&&(byId[a.outlet]||{}).pais==='México';
 function representante(items){
   const mios=items.filter(a=>!otroIdioma(a));
   return (mios.length?mios:items).slice(0,4)
-    .map((a,i)=>({a,p:penalizacionLectura(a.title)+i*.6}))
+    .map((a,i)=>({a,p:penalizacionLectura(a.title)+i*.6+(confunde(a)?5:0)}))
     .sort((x,y)=>x.p-y.p)[0].a;
 }
 function temaDe(items){
@@ -346,7 +349,7 @@ function pintarAbierta(a,h,porLector){
   PORTADA.abierta=a.link; if(porLector) PORTADA.escogida=true;
   c._a=a; c._h=h;
   const ids=h?h.ids:[o.id], items=h?h.items:[a], falta=h?loQueFalta(h):[];
-  const resumen=(a.desc||'').trim(), sirve=resumen.length>40&&sinTildes(resumen).slice(0,40)!==sinTildes(a.title).slice(0,40);
+  const resumen=HISTORIAS.resumen(a.desc,a.title), sirve=resumen.length>40&&sinTildes(resumen).slice(0,40)!==sinTildes(a.title).slice(0,40);
   const otros=items.some(otroIdioma);
   let cuenta;
   if(h){

@@ -267,7 +267,7 @@ function parseFeed(xml, outlet){
     const secc=(link.match(/\/(mundo|internacional|world|politic[ao]|economi[ao]|business|money|tecnolog[ií]a|technology|tech|ciencia|science|salud|health|deporte|sport|cultura|culture|entertainment|espectaculos|farandula|gente|opinion)\b/i)||[])[1];
     if(secc) cats.push(secc.toLowerCase());
     const img=pickImg(n,descRaw);
-    ftitle=HISTORIAS.titularLimpio(ftitle,outlet); if(!ftitle||!ts) continue;      // la misma regla que usa el robot: sin fecha no se sabe si es de hoy
+    ftitle=HISTORIAS.titularLimpio(ftitle,outlet,link); if(!ftitle||!ts) continue;      // la misma regla que usa el robot: sin fecha no se sabe si es de hoy
     out.push({title:ftitle,link,desc,ts,img,outlet:outlet.id,cats});
   }
   return out;
@@ -340,7 +340,7 @@ async function fetchOutletItems(outlet){
         if(j&&j.status==='ok'&&Array.isArray(j.items)){
           const it=j.items.map(x=>({title:stripHtml(x.title),link:x.link,
             desc:stripHtml(x.description||x.content||'').slice(0,320),
-            ts:Date.parse(x.pubDate)||0, img:x.thumbnail||(x.enclosure&&x.enclosure.link)||'', outlet:outlet.id})).map(a=>Object.assign(a,{title:HISTORIAS.titularLimpio(a.title,outlet)})).filter(a=>a.title&&a.ts);
+            ts:Date.parse(x.pubDate)||0, img:x.thumbnail||(x.enclosure&&x.enclosure.link)||'', outlet:outlet.id})).map(a=>Object.assign(a,{title:HISTORIAS.titularLimpio(a.title,outlet,a.link)})).filter(a=>a.title&&a.ts);
           if(it.length) return it; } }catch(e){ puenteFallo('rss2json'); }
     }
   }
@@ -434,7 +434,7 @@ function robotArmar(doc){
      anuncios de tarjetas de crédito, y la app los mostraba como titulares de hoy. */
   for(const a of doc.items){
     const o=a&&byId[a.outlet]; if(!o||!a.ts) continue;
-    a.title=HISTORIAS.titularLimpio(a.title,o); a.desc=HISTORIAS.letras(a.desc);
+    a.title=HISTORIAS.titularLimpio(a.title,o,a.link); a.desc=HISTORIAS.letras(a.desc);
     if(a.title) (porMedio[a.outlet]=porMedio[a.outlet]||[]).push(a);
   }
   const medios=new Set(Object.keys(porMedio));
@@ -501,9 +501,12 @@ function juntarTitulares(nuevos,viejos){
   return r;
 }
 let pintada=false;            // ¿ya hubo una primera portada?
+/* qué se dice donde todavía no hay titulares: si vienen en camino o si no se pudo */
+const sinTitulares=()=>vacio(loading||!feedToken?'Los titulares se están cargando. Van a aparecer aquí solos.':'No pudimos traer los titulares. Revisa tu conexión y <button type="button" class="enlace" onclick="buildFeed()">vuelve a intentarlo</button>.');
+function repintarEspera(){ if($('#vocesSpectrum').dataset.espera) vocesSpectrum(); if(MAPA.svg&&$('#v-mundo').classList.contains('on')) pintarLugar(); }
 async function buildFeed(pedido){
   const yo=++feedToken; loading=true;
-  if(!FEED.length) esqueletoLista();
+  if(!FEED.length){ esqueletoLista(); repintarEspera(); }
   updateNet();
   const medios=encendidos();
   if(!medios.length){
@@ -520,6 +523,7 @@ async function buildFeed(pedido){
     else { const n=$('#novedad'); n.textContent='Llegaron titulares más nuevos. Ponerlos en la lista'; n.hidden=false; }
     if($('#v-mundo').classList.contains('on')) verMapa();
     if($('#v-canal').classList.contains('on')) pintarPrevia();
+    if($('#vocesSpectrum').dataset.espera) vocesSpectrum();          // quien entró a Comparar antes que los titulares
   };
   /* Primero el archivo del robot, tenga la edad que tenga: la portada sale en un
      segundo y con todos los medios. Su edad se dice, no se esconde. */
@@ -559,7 +563,7 @@ async function buildFeed(pedido){
   if(yo!==feedToken) return;
   viaSave(); loading=false;
   if(nuevos){ juntar(); await pausa(); if(yo!==feedToken) return; mostrar(); }
-  if(!FEED.length) pintarLista();
+  if(!FEED.length){ pintarLista(); repintarEspera(); }
 }
 /* clasificación de categoría: 1) etiquetas del propio feed, 2) puntuación por palabras (ES+EN, con límites de palabra) */
 const CAT_RULES=[
@@ -828,8 +832,9 @@ function llenarVocesCanal(){
   if(previo&&lista.some(v=>v.name===previo)) sel.value=previo;
 }
 /* dos cosas sonando a la vez no se entienden: lo que se enciende de último calla lo demás */
-function callarRadio(){ const r=$('#audio'); if(!r.paused){ r.pause(); pintarRadio(false); } }
-function callarPantallas(){ apagarTele(); if(CANAL.on) pararCanal(); }
+function callarRadio(){ const r=$('#audio'); if(!r.paused){ r.pause(); pintarRadio(false); } callarLectura(); }
+function callarLectura(){ if(_speaking){ speechSynthesis.cancel(); _speaking=false; } }      // el resumen con IA, si se estaba leyendo en voz alta
+function callarPantallas(){ apagarTele(); if(CANAL.on) pararCanal(); callarLectura(); }
 function arrancarCanal(){
   if(!FEED.length){ toast('Los titulares todavía se están cargando'); return; }
   if(!construirCanal()){ toast('Todavía no hay ninguna historia que cuenten dos medios'); return; }
@@ -902,7 +907,8 @@ let teleIdioma='', canalAbierto=null;
 function idiomasTele(){
   const otros=[...new Set(ENVIVO.map(c=>c.lang).filter(l=>l&&l!=='es'&&l!=='en'))];
   let nombre=l=>l; try{ const n=new Intl.DisplayNames(['es'],{type:'language'}); nombre=l=>n.of(l); }catch(e){}
-  return [['','Todos'],['es','En español'],['en','En inglés']].concat(otros.length?[['otros', otros.length<3?'En '+otros.map(nombre).join(' y '):'En otros idiomas']]:[]);
+  const May=t=>t[0].toUpperCase()+t.slice(1);
+  return [['','Todos'],['es','Español'],['en','Inglés']].concat(otros.length?[['otros', otros.length<3?May(otros.map(nombre).join(' y ')):'Otros idiomas']]:[]);
 }
 async function buildEnVivo(){
   const list=$('#livelist'); if(!list) return;
@@ -967,8 +973,8 @@ async function loadYT(outlet){
    videos, el problema es la fuente y se dice. Si no hay robot ni red, entonces sí
    puede ser la conexión. */
 function sinVideosHtml(que){
-  const esLaFuente = robotFresco() && !robotTraeVideos();
-  if(!esLaFuente) return vacio('No pudimos traer los '+que+' ahora. Revisa tu conexión y vuelve a abrir esta pestaña.');
+  if(!robotFresco()) return vacio('No pudimos traer los '+que+' ahora. Revisa tu conexión y vuelve a abrir esta pestaña.');
+  if(robotTraeVideos()) return vacio('La última lista que armó Prisma no trae '+que+' de los medios que tienes encendidos. Se rehace varias veces al día: vuelve más tarde.');
   return vacio('<b>YouTube no está entregando la lista de videos de sus canales.</b> No es tu conexión: el servicio del que salían dejó de responder. Prisma vuelve a preguntar varias veces al día y, cuando regrese, aparecerán aquí solos.')
     +'<div class="empty"><button type="button" class="btn btn-negro btn-sm" onclick="switchTab(\'envivo\')">Ver los canales en vivo</button></div>';
 }
@@ -1161,6 +1167,8 @@ function clasificadoPor(o){
 /* 151 fichas traen por historia una frase de molde («X es un medio de Colombia, fundado
    en 1990. Pertenece a Y»), que repite lo que ya está dicho arriba y abajo de ella */
 const historiaPropia=o=>/^.{2,80}? es un medio de /.test(o.hist||'')?'':(o.hist||'');
+// once fichas traen de fuente una dirección pelada: ahí se puede ir a comprobarlo
+const fuenteDueno=f=>/^https?:\/\/\S+$/.test(f)?`<a href="${enlace(f)}" target="_blank" rel="noopener">${esc(new URL(f).hostname.replace(/^www\./,''))}</a>`:esc(f.replace(/\.+$/,''));
 /* "seguir el dinero": propietario, país del dueño, grupo, financiación y conflictos de interés */
 function ownershipHtml(o){
   if(!o.grupo && !o.financ && !o.interes && !o.duenoPais) return '';
@@ -1172,7 +1180,7 @@ function ownershipHtml(o){
   if(o.grupo) f('Grupo económico',esc(o.grupo));
   if(o.financ) f('Vive de',esc(o.financ));
   if(o.interes) f('Posibles intereses',esc(o.interes),noInt?'':'ojo');
-  return `<details class="own"><summary>Quién está detrás</summary><dl class="own-body">${filas.join('')}</dl>${o.fuenteProp?`<p class="own-src">Fuente: ${esc(o.fuenteProp.replace(/\.+$/,''))}.</p>`:''}</details>`;
+  return `<details class="own"><summary>Quién está detrás</summary><dl class="own-body">${filas.join('')}</dl>${o.fuenteProp?`<p class="own-src">Fuente: ${fuenteDueno(o.fuenteProp)}.</p>`:''}</details>`;
 }
 /* El catálogo trae el año de muchas formas: «1983», «1960-06-15», «c. 2006», «sin dato» o
    un párrafo entero. En la ficha se leía «Colombia, desde sin dato». */
@@ -1335,7 +1343,7 @@ function vozPara(lang){
 function speakText(text,btn){
   if(!('speechSynthesis' in window)){ toast('Tu navegador no puede leer en voz alta'); return; }
   if(_speaking){ speechSynthesis.cancel(); _speaking=false; if(btn)btn.textContent='Escuchar'; return; }
-  const u=new SpeechSynthesisUtterance(text); u.lang=(ST.lang==='es'?'es-ES':ST.lang); u.rate=1.02;
+  callarRadio(); const u=new SpeechSynthesisUtterance(text); u.lang=(ST.lang==='es'?'es-ES':ST.lang); u.rate=1.02;
   const v=vozPara(ST.lang); if(v)u.voice=v;
   u.onend=()=>{ _speaking=false; if(btn)btn.textContent='Escuchar'; };
   u.onerror=()=>{ _speaking=false; if(btn)btn.textContent='Escuchar'; };
@@ -1346,9 +1354,14 @@ function speakText(text,btn){
    los filtros de la portada: comparar con la mitad escondida no es comparar */
 function vocesSpectrum(){
   const spec=$('#vocesSpectrum'), escrito=($('#vocesQ').value||'').trim(), q=sinTildes(escrito).split(/\s+/).filter(Boolean); $('#vocesOut').innerHTML='';
-  if(!FEED.length){ spec.innerHTML=vacio('Los titulares todavía se están cargando. Espera un momento y vuelve a tocar «Comparar».'); return null; }
-  if(!q.length){ temasDeHoy(); return null; }
+  const ia=n=>{ $('#btnVocesIA').hidden=n<2; };      // la IA compara titulares: hasta que no haya dos, su botón no tiene qué hacer
+  if(!FEED.length){
+    ia(0); spec.dataset.espera='1'; spec.innerHTML=sinTitulares(); return null;
+  }
+  delete spec.dataset.espera;
+  if(!q.length){ ia(0); temasDeHoy(); return null; }
   const list=FEED.filter(a=>cuadra(a,q));
+  ia(list.length);
   if(!list.length){ spec.innerHTML=vacio('Ningún titular habla de «'+esc(escrito)+'» ahora mismo. Prueba con otra palabra.'); return null; }
   const groups={izq:[],centro:[],der:[]};
   list.forEach(a=>{ const o=byId[a.outlet]; if(!o)return; const c=biasClass(o); const b=(c==='izq'||c==='ci')?'izq':(c==='cd'||c==='der')?'der':'centro'; groups[b].push({a,o}); });
@@ -1425,7 +1438,7 @@ const FEATURED_DOCS=[
   {id:'documental_con_animo_de_lucro',t:'Con ánimo de lucro',y:'2006',l:'en español',f:'documental_con_animo_de_lucro.thumbs/documental_con_animo_de_lucro_000900.jpg',d:'La pobreza vista desde Nicaragua y desde Barcelona: qué hacen con ella las ONG, la televisión y los políticos.'},
   {id:'ChelovekskinoapparatomManWithAMovieCamera',t:'El hombre de la cámara',y:'1929',l:'sin palabras',f:'ChelovekskinoapparatomManWithAMovieCamera.thumbs/Chelovek_s_kino-apparatom_000840.jpg',d:'Dziga Vértov filma un día en la ciudad soviética, sin actores, ni guion, ni letreros.'},
   {id:'Apollo1116mmOnboardFilm',t:'Apolo 11: lo que filmaron los astronautas',y:'1969',l:'sin sonido',f:'Apollo1116mmOnboardFilm.thumbs/apollo11_6_1_004680.jpg',d:'La cámara de 16 mm que iba a bordo: el descenso, la caminata y el regreso.'},
-  {id:'nanookOfTheNorth1922',t:'Nanuk, el esquimal',y:'1922',l:'muda, con letreros en inglés',f:'nanookOfTheNorth1922.thumbs/NanookOfTheNorth1922_001254.jpg',d:'Una familia inuit en el Ártico canadiense. Se considera el primer documental largo, aunque varias escenas se actuaron para la cámara.'},
+  {id:'nanookOfTheNorth1922',t:'Nanuk, el esquimal',y:'1922',l:'muda, con letreros en inglés',f:'nanookOfTheNorth1922.thumbs/NanookOfTheNorth1922_001254.jpg',d:'Una familia inuit en el Ártico canadiense. Varias escenas se actuaron para la cámara.'},
   {id:'CosmosAPersonalVoyage',t:'Cosmos',y:'1980',l:'en inglés',f:'CosmosAPersonalVoyage.thumbs/1980 Cosmos (A Personal Voyage) - Ep 1 The Shores of the Cosmic Ocean_001721.jpg',d:'Carl Sagan recorre el universo en 13 capítulos.'},
   {id:'the-world-at-war-1973-thames-television-world-war-two',t:'El mundo en guerra',y:'1973',l:'en inglés',f:'the-world-at-war-1973-01-a-new-germany-1933-1939-thames-television-world-war-two.thumbs/23 Pacific (February 1942 – July 1945)_002349.jpg',d:'La Segunda Guerra Mundial en 26 capítulos, con testimonios de quienes la vivieron.'},
   {id:'TheCenturyOfTheSelfPart1',t:'El siglo del yo',y:'2002',l:'en inglés',f:'TheCenturyOfTheSelfPart1.thumbs/The Century Of The Self (Part 1)_000270.jpg',d:'Adam Curtis sigue las ideas de Freud hasta la publicidad y la política. Primera parte.'},
@@ -1451,6 +1464,7 @@ function emisionDe(titulo){
   return p.length>2?{programa:p.slice(0,-2).join(': '),canal,cuando}:{programa:canal,canal:'',cuando};
 }
 function openArchive(id,titulo,buscado){
+  callarRadio();
   const url='https://archive.org/details/'+esc(id);
   abrirVentana(`<div class="marco" data-abre="Internet Archive tarda unos segundos en abrir"><iframe class="vframe" src="https://archive.org/embed/${esc(id)}" title="${esc(titulo||'Archivo')}" allow="fullscreen" allowfullscreen></iframe></div>
     <p class="vpie">${buscado?`Aquí se ven los primeros cinco minutos. <a href="${url}?q=${enc(buscado)}" target="_blank" rel="noopener">Buscar «${esc(buscado)}» dentro de la emisión</a>`:`<a href="${url}" target="_blank" rel="noopener">Verlo en Internet Archive</a>`}</p>`);
@@ -1464,11 +1478,11 @@ function archCard(d,buscado){
   c.addEventListener('click',()=>openArchive(id,t,e?buscado:''));
   return c;
 }
-function renderFeaturedDocs(){ const g=$('#docGrid'); if(!g)return; $('#docTitulo').textContent='Documentales destacados'; g.innerHTML=''; FEATURED_DOCS.forEach(d=>g.appendChild(archCard(d))); }
+function renderFeaturedDocs(){ const g=$('#docGrid'); if(!g)return; $('#btnDocFeat').hidden=true; $('#docTitulo').textContent='Documentales destacados'; g.innerHTML=''; FEATURED_DOCS.forEach(d=>g.appendChild(archCard(d))); }
 async function buildDocs(){
   const q=($('#docQ').value||'').trim();
   if(!q){ renderFeaturedDocs(); return; }
-  const g=$('#docGrid'); $('#docTitulo').textContent='Archivos sobre «'+q+'»'; esperar(g,6,'d');
+  const g=$('#docGrid'); $('#btnDocFeat').hidden=false; $('#docTitulo').textContent='Archivos sobre «'+q+'»'; esperar(g,6,'d');
   let docs=[], fallo=false; try{ docs=await iaSearch('mediatype:movies AND '+IA_SAFE+' AND ('+q+')',30); }catch(e){ fallo=true; }
   g.innerHTML='';
   if(!docs.length){ g.innerHTML=vacio(fallo?'Internet Archive no contestó. Espera un momento y vuelve a buscar.':'No hay nada sobre «'+esc(q)+'» en los archivos de confianza. Prueba con otra palabra, mejor en inglés.'); return; }
@@ -1640,7 +1654,7 @@ const FACTCHECK=[
 /* un chequeo, y no el buscador ni la lista de etiquetas del verificador */
 const chequeo=x=>!!(x.title=HISTORIAS.titularLimpio(x.title,{nombre:x.fc.n,sitio:x.fc.d,lang:x.fc.loc}));
 async function buildDesmentidos(query){
-  const out=$('#fcOut'); const q=(query||'').trim();
+  const out=$('#fcOut'); const q=(query||'').trim(); $('#btnFcRecent').hidden=!q;
   out.innerHTML='<div class="ai-loading">'+(q?('Buscando chequeos sobre «'+esc(q)+'»'):'Trayendo los últimos desmentidos')+'</div>';
   let all=[], sinPuente=false;
   /* Los últimos chequeos ya los trae el robot. Con una búsqueda se mira primero ahí:
@@ -1667,7 +1681,7 @@ async function buildDesmentidos(query){
     out.innerHTML=vacio('<b>No pudimos preguntarles a los verificadores'+(q?(' por «'+esc(q)+'»'):'')+'.</b> Eso NO significa que no haya chequeos: '+(q?'entre los más recientes no hay ninguno con esas palabras, y para buscar en los anteriores ':'para llegar a ellos ')+'hace falta un intermediario que hoy no contesta. No des el rumor por cierto ni por falso, y búscalo directamente en '+verificadores+'.');
     return;
   }
-  if(!all.length){ out.innerHTML=vacio(q?('No hay chequeos publicados sobre «'+esc(q)+'». Que nadie lo haya verificado no lo hace cierto ni falso: no lo reenvíes sin confirmar.'):'No pudimos traer los desmentidos ahora. Espera un momento y toca «Ver los últimos».'); return; }
+  if(!all.length){ out.innerHTML=vacio(q?('No hay chequeos publicados sobre «'+esc(q)+'». Que nadie lo haya verificado no lo hace cierto ni falso: no lo reenvíes sin confirmar.'):'No pudimos traer los desmentidos ahora. Espera un momento y <button type="button" class="enlace">vuelve a intentarlo</button>.'); const b=out.querySelector('button'); if(b) b.addEventListener('click',()=>buildDesmentidos('')); return; }
   /* Los tres primeros salían en inglés, por ser los más nuevos: a quien busca un rumor
      de WhatsApp en español no le servían de nada ahí arriba */
   out.innerHTML='';

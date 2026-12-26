@@ -148,6 +148,7 @@ function irAVista(id){
 function medirMapa(){
   const b=$('#mapa').getBoundingClientRect(); if(!b.width||!MAPA.svg) return;
   const igual=b.width===MAPA.ancho&&b.height===MAPA.alto; Object.assign(MAPA,{ancho:b.width,alto:b.height});
+  const z=$('#mapa .mapa-zoom').getBoundingClientRect(); MAPA.zona=[z.left-b.left-5,z.top-b.top-5,z.right-b.left+5,z.bottom-b.top+5];
   MAPA.svg.setAttribute('viewBox',`0 0 ${b.width} ${b.height}`);
   if(!igual||!MAPA.k){ MAPA.k=0; pintarMarcas(); const e=encuadre(MAPA.vista); poner(e.k,e.x,e.y); }
 }
@@ -183,7 +184,8 @@ function pintarMarcas(){
    los que nombra un solo medio: con cuarenta rayitas de uno no se ve nada. */
 const CORRIDAS=[[0,0],[0,-9],[13,0],[-13,0],[0,10],[15,-10],[-15,-10],[22,0],[-22,0]];
 function acomodar(){
-  const D=MAPA.datos, puestas=[], choca=r=>puestas.some(q=>r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1]);
+  // los botones de acercar ocupan su esquina: «Nueva Zelanda» quedaba metida debajo
+  const D=MAPA.datos, z=MAPA.zona, puestas=z?[[z[0]-MAPA.x,z[1]-MAPA.y,z[2]-MAPA.x,z[3]-MAPA.y]]:[], choca=r=>puestas.some(q=>r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1]);
   MAPA.marcas.forEach(m=>{
     const l=D.por.get(m.x.c), X=l.x*MAPA.k, Y=l.y*MAPA.k, esSel=m.x.c===MAPA.sel, cuerpoEn=([dx,dy])=>[X+dx-m.w/2-3,Y+dy-m.h-3,X+dx+m.w/2+3,Y+dy+3];
     let va=null;
@@ -223,6 +225,7 @@ function pintarLugar(todos){
   const caja=$('#mapaLugar'), x=MAPA.sel&&MAPA.lugares.find(l=>l.c===MAPA.sel), col=MAPA.vista==='colombia';
   if(!x){
     const L=enVista(), tope=topeDe(L), van=todos===true?L:L.slice(0,ancho()?20:12);
+    if(!FEED.length){ caja.innerHTML=sinTitulares(); return; }
     if(!L.length){ caja.innerHTML=vacio(col?'Ahora mismo ningún titular de aquí nombra un departamento.':'Todavía no hay titulares que nombren un lugar.'); return; }
     caja.innerHTML=`<h3 class="arch-h">${col?'Los departamentos más nombrados':'Los países más nombrados'}</h3><div class="lugares">${van.map(l=>`<button type="button" data-c="${l.c}" aria-label="${esc(vozLugar(l))}">${iconoLugar(l,tope)}<span><b>${esc(l.n)}</b>${plural(l.ids.length,'medio','medios')}</span></button>`).join('')}</div>${van.length<L.length?`<button type="button" class="btn btn-ghost btn-sm" data-todos>Ver los ${L.length}</button>`:''}`;
     $$('[data-c]',caja).forEach(b=>b.addEventListener('click',()=>escogerLugar(b.dataset.c)));
@@ -248,5 +251,5 @@ async function verMapa(){
   if(MAPA.k){ pintarMarcas(); acomodar(); poner(MAPA.k,MAPA.x,MAPA.y); } else medirMapa();    // si el lector ya lo movió, se queda donde lo dejó
   marcarVista(); pintarLugar();
   const con=FEED.filter(a=>lugaresDe(a).length).length;
-  $('#mapaDato').textContent=`Cuenta los ${con.toLocaleString('es-CO')} titulares, de ${FEED.length.toLocaleString('es-CO')}, que nombran un lugar. El mapa es de Natural Earth y dibuja quién controla hoy cada territorio, no quién tiene la razón.`;
+  $('#mapaDato').textContent=`${FEED.length?`Cuenta los ${con.toLocaleString('es-CO')} titulares, de ${FEED.length.toLocaleString('es-CO')}, que nombran un lugar. `:''}El mapa es de Natural Earth y dibuja quién controla hoy cada territorio, no quién tiene la razón.`;
 }

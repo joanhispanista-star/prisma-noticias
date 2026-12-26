@@ -22,7 +22,7 @@
 // Sin dependencias a propósito: GitHub lo corre sin instalar nada.
 const fs = require('fs'), path = require('path');
 const DIR = path.join(__dirname, '..');
-const { titularLimpio, letras, ES_INDICE } = require('../historias.js');        // qué es un titular y qué no: la misma regla que la app
+const { titularLimpio, resumen, letras, ES_INDICE } = require('../historias.js');        // qué es un titular y qué no: la misma regla que la app
 const SALIDA = path.resolve(process.argv[2] || path.join(__dirname, 'salida'));
 
 const UA = 'Mozilla/5.0 (compatible; PrismaNoticias/1.0; +https://joanhispanista-star.github.io/prisma-noticias/)';
@@ -103,7 +103,7 @@ function leerFeed(xml, medioId) {
       if (cats.length >= 6) break;
     }
     const secc = (enlace.match(SECCION) || [])[1]; if (secc) cats.push(secc.toLowerCase());
-    salida.push({ title: t, link: enlace, desc: texto(descCruda).slice(0, 220), ts, img: foto(b, descCruda), outlet: medioId, cats });
+    salida.push({ title: t, link: enlace, desc: resumen(texto(descCruda), t), ts, img: foto(b, descCruda), outlet: medioId, cats });
   }
   return salida;
 }
@@ -218,7 +218,7 @@ async function medio(o) {
     if (r.error) { ultimo = r.error; continue; }
     let items = leerFeed(r.xml, o.id);
     if (!items.length) { ultimo = 'feed vacío'; continue; }
-    items = items.map(a => Object.assign(a, { title: titularLimpio(a.title, o), desc: letras(a.desc) })).filter(a => a.title);
+    items = items.map(a => Object.assign(a, { title: titularLimpio(a.title, o, a.link), desc: letras(a.desc) })).filter(a => a.title);
     if (!items.length) { ultimo = 'el feed solo trae páginas de sección'; continue; }
     // Sin fecha no se sabe si es de hoy. El único feed que venía así, el 25-dic-2026, era el
     // viejo de CNN: seis anuncios de tarjetas de crédito de 2022 pasando por titulares.

@@ -209,7 +209,7 @@
   <section class="view con-franja" id="v-envivo">
     <div class="franja">
       <header class="cab"><h2>Televisión en vivo</h2>
-        <p>Canales de noticias que emiten sin parar. Cada uno lleva el lado del medio que lo emite: ver televisión también es escoger quién te la cuenta.</p></header>
+        <p>Canales de noticias que emiten sin parar. Cada uno lleva el lado del medio que lo emite.</p></header>
       <div class="vistas" id="teleIdiomas" role="group" aria-label="Idioma de los canales"></div>
       <div class="tele" id="tele">
         <div class="tele-izq" id="teleIzq" hidden>
@@ -317,9 +317,9 @@
 
     <div class="seg-view on" id="s-voces">
       <div class="filters">
-        <div class="search"><svg class="i"><use href="#i-buscar"/></svg><input id="vocesQ" type="search" placeholder="Un tema: Ucrania, inflación…" aria-label="Tema para comparar" autocomplete="off"></div>
+        <div class="search"><svg class="i"><use href="#i-buscar"/></svg><input id="vocesQ" type="search" placeholder="Ucrania, inflación…" aria-label="Tema para comparar" autocomplete="off"></div>
         <button class="btn btn-negro btn-sm" id="btnVoces">Comparar</button>
-        <button class="btn btn-ghost btn-sm" id="btnVocesIA">Analizar con IA</button>
+        <button class="btn btn-ghost btn-sm" id="btnVocesIA" hidden>Analizar con IA</button>
       </div>
       <div id="vocesOut"></div>
       <div id="vocesSpectrum"></div>
@@ -360,7 +360,7 @@
       <div class="filters">
         <div class="search"><svg class="i"><use href="#i-buscar"/></svg><input id="docQ" type="search" placeholder="Espacio, guerra fría, ciencia…" aria-label="Buscar documentales" autocomplete="off"></div>
         <button class="btn btn-negro btn-sm" id="btnDoc">Buscar</button>
-        <button class="btn btn-ghost btn-sm" id="btnDocFeat">Ver los destacados</button>
+        <button class="btn btn-ghost btn-sm" id="btnDocFeat" hidden>Volver a los destacados</button>
       </div>
       <h3 class="arch-h" id="docTitulo">Documentales destacados</h3>
       <div class="docs" id="docGrid"></div>
@@ -404,7 +404,7 @@
       <div class="filters">
         <div class="search"><svg class="i"><use href="#i-buscar"/></svg><input id="fcQ" type="search" placeholder="Unas palabras del rumor" aria-label="Buscar un rumor" autocomplete="off"></div>
         <button class="btn btn-negro btn-sm" id="btnFc">Buscar chequeos</button>
-        <button class="btn btn-ghost btn-sm" id="btnFcRecent">Ver los últimos</button>
+        <button class="btn btn-ghost btn-sm" id="btnFcRecent" hidden>Volver a los últimos</button>
       </div>
       <div id="fcOut"></div>
     </div>

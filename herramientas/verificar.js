@@ -173,7 +173,7 @@ if(ok){ ck('los cuatro compilan y corren en el mismo ámbito',true);
     console.log('[7] Qué es un titular y de qué lado se cuenta');
     {
       const H=E('HISTORIAS'), T=H.titularLimpio, m=(id)=>CAT.find(o=>o.id===id), rtve=m('rtve'), pilon=CAT.find(o=>/pil[oó]n/i.test(o.nombre));
-      const no=(t,o,q)=>ck('no es un titular: '+q, T(t,o)==='', T(t,o));
+      const no=(t,o,q,url)=>ck('no es un titular: '+q, T(t,o,url)==='', T(t,o,url));
       no('Search',null,'la palabra «Search» de un buscador');
       no('Search results: tarifas',null,'los resultados de un buscador');
       no('Artículos etiquetados con cuota de autónomos',null,'la página de una etiqueta');
@@ -186,6 +186,17 @@ if(ok){ ck('los cuatro compilan y corren en el mismo ámbito',true);
       ck('sí lo es: «Hallan miles de archivos de la dictadura»', T('Hallan miles de archivos de la dictadura',m('eltiempo'))!=='');
       ck('quita la firma del medio', T('Sube el dólar y baja el café | El Tiempo',m('eltiempo'))==='Sube el dólar y baja el café');
       ck('arregla letras leídas dos veces («DurÃ¡n»)', H.letras('Diomedes DurÃ¡n')==='Diomedes Durán' && H.letras('Bogotá, año nuevo')==='Bogotá, año nuevo');
+      no('VENTA CASA en Manizales, tres alcobas',m('lapatria'),'un clasificado','https://www.lapatria.com/clasificados/venta-casa-106');
+      no('The future of AI innovation depends on improving lives',m('nationalpost'),'un artículo pagado','https://nationalpost.com/sponsored/the-future-of-ai');
+      ck('sí lo es: los archivos desclasificados', T('Los 10 archivos más enigmáticos sobre ovnis',m('rt'),'https://actualidad-rt.com/viral/644615-ovnis-desclasificados')!=='');
+      ck('repara también la «í» que llega sin su mitad', H.letras('Wuilker FarÃÃ±ez prefiriÃ³ asÃ la loterÃa de Diomedes DÃaz')==='Wuilker Faríñez prefirió así la lotería de Diomedes Díaz'&&H.letras('SÃO PAULO NÃO PARA')==='SÃO PAULO NÃO PARA', H.letras('Wuilker FarÃÃ±ez prefiriÃ³ asÃ la loterÃa de Diomedes DÃaz'));
+      const R=H.resumen, largo='El presidente de EE. UU. dijo que firmará la ley. '+'La medida entra en vigor en enero y cambia las reglas de exportación para todos los países aliados. ', corte=(largo+'Los fabricantes de chips advirtieron que el efecto sobre las ventas va a ser inmediato y duradero').slice(0,220);
+      ck('un resumen cortado termina en su última frase entera', R(corte,'')===largo.trim(), R(corte,'').slice(-60));
+      const sinFrase=('Los fabricantes de chips advirtieron al gobierno de EE. UU. que el efecto de la nueva ley sobre las ventas a los países aliados va a ser inmediato y duradero, y que las fábricas de tres continentes tendrán que parar la producción de invierno').slice(0,220);
+      ck('y si no hay frase entera, en una palabra con puntos suspensivos', /tendrán que parar…$|tendrán…$/.test(R(sinFrase,'')), R(sinFrase,'').slice(-60));
+      ck('sin la coletilla de la plantilla', R('Un incendio afectó la planta. The post Un incendio afec','Un incendio afectó la planta de agua')==='Un incendio afectó la planta.' && R('The post Diez años después appeared first on ProPublica .','Diez años después')==='');
+      ck('sin la ficha del medio', R('Titular de la nota jferreira Vie, 25/12/2026 - 10:56 Fecha nodo Vie, 25/12/2026 - 10:56 Image /sites/default/files/a-b.jpg El texto de la nota empieza aquí.','Titular de la nota')==='El texto de la nota empieza aquí.', R('Titular de la nota jferreira Vie, 25/12/2026 - 10:56 Fecha nodo Vie, 25/12/2026 - 10:56 Image /sites/default/files/a-b.jpg El texto de la nota empieza aquí.','Titular de la nota'));
+      ck('el resumen que ya venía entero no se toca', R('La alcaldía abrió la vía a las 6 a. m.','')==='La alcaldía abrió la vía a las 6 a. m.' && R(R(sinFrase,''),'')===R(sinFrase,''));
       ck('conoce el idioma aunque el catálogo diga otro', H.idioma('Russia says it will respond to the attack on its oil ports','es')==='en' && H.idioma('Los mineros de Marmato piden que los escuchen','es')==='es' && H.idioma('Haaretz: Israeli army enters the village','he')==='en');
       const ya=Date.now(), a=(t,o,i)=>({title:t,outlet:o,link:'https://x.test/'+i,ts:ya-i*6e4});
       const ruido='Sube el precio del café en Manizales|Obras en la vía a Quibdó avanzan lentamente|Nuevo museo abre sus puertas en Lisboa|Tenista japonesa gana torneo juvenil|Concierto benéfico reúne a miles en Cali|Startup lanza buscador para abogados|Volcán islandés vuelve a despertar|Receta de buñuelos sin gluten'.split('|');
@@ -246,6 +257,14 @@ if(ok){ ck('los cuatro compilan y corren en el mismo ámbito',true);
       // el robot se pide cada 20 minutos y GitHub lo corre cada 7 horas: ningún texto puede prometer minutos
       const visible=(shell+rd('privacidad.html')+rd('FICHA-GOOGLE-PLAY.md')).replace(/<!--[\s\S]*?-->/g,'');
       ck('ningún texto promete titulares cada tantos minutos', !/cada \d+ minutos/i.test(visible));
+      ck('los botones que aún no sirven arrancan escondidos', ['btnVocesIA','btnDocFeat','btnFcRecent'].every(id=>new RegExp('<button[^>]*id="'+id+'"[^>]*\\bhidden\\b').test(shell)));
+      // dos cosas sonando a la vez no se entienden: todo lo que suena calla antes lo demás
+      const cuerpo=n=>(appSrcRaw.match(new RegExp('^(?:async )?function '+n+'\\([\\s\\S]*?\\n}','m'))||[''])[0];
+      const suena={openLive:'callarRadio',openVideo:'callarRadio',openArchive:'callarRadio',arrancarCanal:'callarRadio',speakText:'callarRadio',playRadio:'callarPantallas'}, gritan=Object.entries(suena).filter(([f,c])=>!cuerpo(f).includes(c+'(')).map(x=>x[0]);
+      ck('lo que suena calla lo demás', !gritan.length, gritan.join(', ')||Object.keys(suena).length+' que suenan');
+      // el catálogo lo lee el lector: el 25-dic-2026 una ficha decía «corregido (antes IL con extranjero=true, incoherente)»
+      const notas=CAT.filter(o=>['dueno','propietario','grupo','financ','interes','duenoPaisNota','fuenteProp'].some(k=>/=true|=false|incoheren|versiones anteriores|confianza baja|por verificar|jul-2026|->/.test(o[k]||''))).map(o=>o.id);
+      ck('ninguna ficha enseña una nota de trabajo', !notas.length, notas.join(', '));
       const priv=rd('privacidad.html'), HOSTS={'archive.org':'Internet Archive','ytimg.com':'YouTube','youtube':'YouTube','googleapis.com':'Google','gstatic.com':'Google','anthropic.com':'Anthropic','allorigins':'AllOrigins','raw.githubusercontent':'GitHub','news.google':'Google Noticias','corsproxy':'corsproxy.io','cors.eu.org':'cors.eu.org','rss2json':'rss2json','mymemory':'MyMemory','gdeltproject':'GDELT','codetabs':'CodeTabs','radio-browser':'radio-browser'};
       const olvidados=Object.entries(HOSTS).filter(([h,n])=>(appSrcRaw+rd('portada.js')+rd('mapa.js')+shell).includes(h)&&!priv.includes(n)).map(x=>x[0]);
       ck('la privacidad nombra a todos los que reciben algo', !olvidados.length, olvidados.join(', ')||Object.keys(HOSTS).length+' destinos');

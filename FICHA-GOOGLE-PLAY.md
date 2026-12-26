@@ -99,25 +99,25 @@ Una vez abierta, la app abre también sin internet, con los últimos titulares q
 
 ## 4. Formulario de Seguridad de los datos
 
-Google pregunta esto y las respuestas tienen que coincidir con la política de
-privacidad. Aquí están, ya resueltas:
+Las respuestas tienen que coincidir con la página de privacidad. Aquí están:
 
 | Pregunta de Google | Respuesta |
 |---|---|
-| ¿La app recopila o comparte datos del usuario? | **No** |
+| ¿La app recopila o comparte datos del usuario? | **Sí, uno solo** |
+| ¿Cuál? | Actividad en la app › **Historial de búsqueda en la app** |
+| ¿Se recopila o se comparte? | Las dos: sale del teléfono hacia el servicio que contesta la búsqueda |
+| ¿Es obligatorio? | No. Solo pasa cuando la persona busca algo |
+| ¿Para qué? | Funciones de la app |
 | ¿Los datos se cifran en tránsito? | Sí (todo por HTTPS) |
-| ¿El usuario puede pedir que se borren sus datos? | Sí — los borra él mismo desde Ajustes |
-| ¿Recopila ubicación? | No |
-| ¿Recopila información personal? | No |
-| ¿Recopila mensajes, fotos, contactos, archivos? | No |
-| ¿Identificadores de dispositivo o publicidad? | No |
-| ¿Historial de actividad en la app? | No. Las búsquedas y lo que se traduce van directo al servicio que las contesta, sin nada que identifique a la persona; Prisma no las recibe |
+| ¿El usuario puede pedir que se borren sus datos? | Los del teléfono los borra desde Ajustes, con «Borrar todo». Las búsquedas no llegan a Prisma, así que no hay nada nuestro que borrar |
+| ¿Ubicación, datos personales, mensajes, fotos, contactos, archivos, identificadores? | No |
 
-> **Por qué se responde "No recopila":** Google define *recopilar* como enviar datos
-> fuera del dispositivo. Prisma guarda cosas **en** el teléfono (preferencias,
-> guardados), y eso no cuenta como recopilación. Lo que sí hay que declarar es
-> que la app **hace peticiones a terceros** (los medios, los puentes, YouTube),
-> y eso está explicado en la política de privacidad.
+> **Por qué cambió esta respuesta el 25-dic-2026.** Antes decía «No». Para Google,
+> *recopilar* es que un dato salga del teléfono, lo reciba Prisma o lo reciba otro
+> ([su definición](https://support.google.com/googleplay/android-developer/answer/10787469)).
+> Lo que alguien escribe en el buscador sale hacia Google Noticias, GDELT, Internet
+> Archive o un intermediario. Contestar «No» sería una declaración falsa. Lo que se
+> queda en el teléfono (preferencias, guardadas, municipios) no se declara.
 
 ## 5. Clasificación de contenido
 

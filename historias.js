@@ -207,7 +207,11 @@ function letras(t){
   return String(t||'').replace(PARTIDA,m=>{
     const b=[...m].map(c=>{ const i=W1252.indexOf(c); return i<0?c.charCodeAt(0):128+i; });
     try{ return new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(b)); }catch(e){ return m; }
-  });
+  })
+    /* la segunda mitad de una «í» rota es un guion invisible, y Google Noticias lo bota: queda
+       «Diomedes DÃaz». En ninguna lengua va una Ã mayúscula antes de una minúscula */
+    .replace(/(\p{L})Ã(?=\p{Ll})/gu,'$1í').replace(/\b(as|aqu|all|ah|s|m)Ã(?=\s)/gi,'$1í')
+    .replace(/[\u{1D400}-\u{1D7FF}]+/gu,m=>m.normalize('NFKC'));      // las cursivas de adorno, que ni el buscador ni un lector de pantalla entienden
 }
 /* En qué idioma está un titular. El catálogo dice el del medio, y no siempre acierta:
    AFP figura en español y casi todo lo que llega de ella viene en inglés, así que una
@@ -230,8 +234,52 @@ function idioma(titulo,delMedio){
   const raras=w.filter(x=>x.length>2&&/[bcfghjkmpqtvwy]$/.test(x)).length;
   return (en>=2&&en>=es+2)||(!es&&en+raras>=2)?'en':'es';
 }
+/* El resumen de la nota. Llega cortado a 220 letras: el 25-dic-2026, de los 510 largos,
+   501 terminaban a mitad de frase y muchos a mitad de palabra; y unos 35 traían al final
+   la coletilla de la plantilla del medio («The post … appeared first on…»). Se deja hasta
+   la última frase entera. Si con eso queda muy poco, hasta la última palabra que diga
+   algo, con sus puntos suspensivos. Lo que ya estaba entero no se toca. */
+const TOPE=220, FIN_FRASE=/[.!?…。！？]["'”’»)\]]*$/;
+const ABREVIA=new Set('sr sra srta dr dra gral cnel prof ing lic arq dept depto av cra art núm num no vs etc aprox pág mr mrs ms st jr sen rep gov gen lt col capt sgt inc corp ltd co jan feb mar apr jun jul aug sep sept oct nov dec'.split(' '));
+// las que no pueden quedar de últimas antes de los puntos suspensivos
+const COLGANTES=new Set([...DE_ES,...DE_EN,...'a o u e ni como pero cuando donde mientras or but which who than an da do das dos em no na os as le les des du et une pour dans sur und der die den dem mit von zu il di che per'.split(' ')]);
+function resumen(texto,titulo){
+  let r=letras(texto).replace(/\s+/g,' ').replace(/ ([,.])(?=\s|$)/g,'$1').trim(), cortado=r.length>=TOPE-6&&!FIN_FRASE.test(r);
+  /* algunos medios mandan la ficha entera de la nota: titular, autor, fecha, la ruta de la
+     foto, y el texto al final (El Nuevo Día, La Patria, La Opinión, Middle East Eye) */
+  r=r.replace(/^.*\b(?:lun|mar|mié|jue|vie|sáb|dom|mon|tue|wed|thu|fri|sat|sun), \d{1,2}\/\d{1,2}\/\d{4} - \d{1,2}:\d{2}(?:\s+|$)/i,'')
+    .replace(/^\S{3,24} Image .{0,60}?\b(?:lunes|martes|miércoles|jueves|viernes|sábado|domingo),? \d{1,2} de \p{L}+ de \d{4}\s*/iu,'')
+    .replace(/^Image\s+(?:\/sites\/\S*\s*)?/,'').replace(/^Fotos?\s*\|[^|]{2,50}\|\s*(?:\p{Lu}{2,}\s+)+/u,'');
+  // la plantilla del blog, también cuando el corte la dejó a medias
+  const m=r.match(/^(.*?)\s*\b(?:The post|La entrada|El artículo)(?:\s+(.*))?$/);
+  if(m){
+    const a=plano(m[2]), b=plano(titulo), n=Math.min(a.length,b.length,14);
+    if(!a||a.slice(0,n)===b.slice(0,n)||/appeared first on|first appeared on|se public[oó] primero|apareci[oó] primero/i.test(a)){ r=m[1]; cortado=false; }
+  }
+  const entero=r.replace(/\s*(?:leer m[aá]s|ver m[aá]s|seguir leyendo|contin[uú]a leyendo|read more|continue reading)[\s.…»>→]*$/i,'').replace(/\s*\[(?:…|\.{3})\]$/,'…');
+  if(entero!==r){ r=entero; cortado=false; }
+  if(!r||(r.length<=TOPE&&!cortado)) return r;
+  r=r.slice(0,TOPE);
+  let fin=0;
+  for(const p of r.matchAll(/[.!?…]["'”’»)\]]*(?=\s+["'“‘«¿¡(]*\p{Lu})|[。！？]/gu)){
+    const w=(r.slice(0,p.index).match(/[\p{L}\p{N}]+$/u)||[''])[0];
+    // «EE. UU.», «J. Pérez» y «Dr. Gómez» no terminan ninguna frase
+    if(p[0].startsWith('.')&&w&&(ABREVIA.has(w.toLowerCase())||/^\p{Lu}{1,3}$/u.test(w))) continue;
+    fin=p.index+p[0].length;
+  }
+  if(fin>=100) return r.slice(0,fin);
+  r=r.replace(/\s\S{0,30}$/,'');                      // el chino y el japonés no separan las palabras: ahí no quita nada
+  for(let w; (w=r.match(/\s([\p{L}']+)$/u))&&COLGANTES.has(w[1].toLowerCase());) r=r.slice(0,w.index);
+  r=r.replace(/[\s,;:.–—\-(“"«¿¡]+$/,'');
+  return r.length<30?'':r+'…';
+}
+/* Lo que un medio cobra por publicar no es una noticia, aunque venga en su RSS: el
+   25-dic-2026 entraban como titulares los clasificados de La Patria («VENTA CASA») y un
+   artículo pagado del National Post. Se reconocen por la carpeta de su dirección. */
+const AVISO=/\/(?:clasificados?|sponsored(?:-content)?|publirreportajes?|patrocinad[oa]s?|contenido-patrocinado|branded(?:-content)?|brand-?studio|partner-content|paid-content|advertorials?)\//i;
 const soloLetras=s=>plano(s).replace(/[^\p{L}\p{N}]/gu,'');
-function titularLimpio(titulo,medio){
+function titularLimpio(titulo,medio,enlace){
+  if(AVISO.test(enlace||'')) return '';
   let t=sinDibujitos(letras(titulo));
   if(t.includes('\ufffd')) return '';
   if(medio) for(const corte of [/^(.*?)\s*[-–—|]\s*([^-–—|]{2,45})$/,/^(.*?)\s*\|\s*([^|]{2,45})$/]){      // la segunda, por «… | NHK WORLD-JAPAN News», que lleva un guion adentro
@@ -257,6 +305,6 @@ function titularLimpio(titulo,medio){
   return t;
 }
 
-return {agrupar,palabras,titularLimpio,sinDibujitos,letras,idioma,HORAS,ES_INDICE};
+return {agrupar,palabras,titularLimpio,resumen,sinDibujitos,letras,idioma,HORAS,ES_INDICE};
 })();
 if(typeof module!=='undefined'&&module.exports) module.exports=HISTORIAS;

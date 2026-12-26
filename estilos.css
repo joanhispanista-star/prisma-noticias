@@ -33,6 +33,7 @@ button{background:none;border:0;cursor:pointer;text-align:left}
 img,iframe{display:block;max-width:100%;border:0}
 h1,h2,h3,h4{font-weight:680;font-stretch:88%;line-height:1.16;letter-spacing:-.006em;text-wrap:balance}
 :focus-visible{outline:2.5px solid var(--oro);outline-offset:2px;border-radius:3px}
+p,.vt,.vd{text-wrap:pretty}      /* que no quede una palabra sola en el último renglón */
 .oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .salto{position:fixed;left:12px;top:-60px;z-index:200;background:var(--negro);color:#fff;padding:10px 16px;border-radius:0 0 6px 6px}
 .salto:focus{top:0}
@@ -156,7 +157,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--negro);flex:none;
 .ab-barra .ico{padding:0 10px} .ab-barra .ico:hover{background:#2a2c34;color:#fff}
 .ab-barra .guardar.on{color:var(--oro)} .guardar.on .i{fill:currentColor}
 .ab-t{font-weight:720;font-stretch:80%;line-height:1.06;letter-spacing:-.014em}
-.ab-x{margin-top:14px;color:#c9ccd3;font-size:15.5px;max-width:64ch;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.ab-x{margin-top:14px;color:#c9ccd3;font-size:15.5px;max-width:64ch;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
 .ab-de{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:18px;font-size:13.5px;color:var(--gris-claro)}
 .ab-de .btn{white-space:normal}
 .ab-foto img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:4px;background:#24262d}
@@ -388,6 +389,10 @@ footer{margin-top:56px;padding:18px 0;border-top:1px solid var(--linea);font-siz
   .tele.on{grid-template-columns:minmax(0,1fr) 186px} .tele.on .livegrid{grid-template-columns:minmax(0,1fr)}
 }
 @media (min-width:1024px) and (max-height:760px){ .tab{min-height:35px;padding-top:5px;padding-bottom:5px} .tab.corte{margin-top:9px} .marca{padding-bottom:12px} }
+@media (min-width:1024px) and (max-width:1279px) and (max-height:820px){ .tab{min-height:44px;padding:4px 2px;gap:1px} .tab .i{width:20px;height:20px} }      /* que quepa el pie: ahí dice de hace cuánto son los titulares */
+@media (min-width:1024px) and (max-width:1279px){ .lista .fila-t{font-size:calc(var(--t,16px)*.87)} }
+/* pantallas de escritorio: lo que son fotos y fichas ocupa todo el ancho; lo que se lee, no */
+@media (min-width:1600px){ .view#v-video,.view#v-shorts,.view#v-canales,.view#v-archivo,.view#v-canal{max-width:1716px} footer{max-width:1644px} }
 
 /* ============================================================
    EN EL TELÉFONO: una columna, barra abajo, y la historia a pantalla completa
