@@ -312,9 +312,15 @@ function titularLimpio(titulo,medio,enlace){
    (uploads/foto.jpg) se completan con el sitio de la nota. */
 const CONTADOR=/(?:^|\.)(?:imrworldwide|scorecardresearch|doubleclick|google-analytics|googletagmanager|googlesyndication|quantserve|chartbeat|feedburner|feedsportal|facebook|xiti|hotjar|omtrdc|2o7|adnxs)\.(?:com|net)$|^(?:pixel|stats|track(?:ing|er)?|count(?:er)?|contador)\./i;
 function fotoDe(direccion,enlace){
-  let d; try{ d=new URL(String(direccion||'').trim(),/^https?:/i.test(enlace||'')?enlace:undefined); }catch(e){ return ''; }
+  /* Una dirección vacía completada con el enlace de la nota ES el enlace de la nota. El 26-dic-2026
+     la mitad de los titulares, los que no traen foto, salieron en vivo con la página de la noticia
+     por foto: el teléfono pedía 31 de Google Noticias y de los medios sin que nadie las abriera. */
+  const escrita=String(direccion||'').trim(), sitio=/^https?:/i.test(enlace||''); if(!escrita) return '';
+  let d; try{ d=new URL(escrita,sitio?enlace:undefined); }catch(e){ return ''; }
   if(!/^https?:$/.test(d.protocol)||CONTADOR.test(d.hostname)) return '';
-  d.protocol='https:'; return d.href;
+  d.protocol='https:';
+  const pelada=u=>u.replace(/^http:/i,'https:').split(/[?#]/)[0];
+  return sitio&&pelada(d.href)===pelada(new URL(enlace).href)?'':d.href;
 }
 // la primera que sirva de verdad, de las que vienen dentro del texto; un <img> de 1×1 es otro contador
 const fotosDelTexto=html=>(String(html||'').match(/<img\b[^>]*>/gi)||[]).filter(e=>!/\b(?:width|height)\s*=\s*["']?[01](?:px)?["'\s/>]/i.test(e)).map(e=>(e.match(/\ssrc\s*=\s*["']([^"']+)["']/i)||['',''])[1]);

@@ -8,7 +8,7 @@
    (app.js?v=5). GitHub Pages deja que el navegador guarde 10 minutos cada archivo: sin el
    número, quien acababa de entrar recibía la página nueva con el código viejo. Al publicar
    un cambio se sube en los tres sitios; el verificador avisa si se olvida. */
-const V=5, CACHE='prisma-shell-v'+V;
+const V=6, CACHE='prisma-shell-v'+V;
 /* Si aquí falta un archivo de los que carga noticias.html, la app no abre sin internet.
    El verificador compara las dos listas. */
 const SHELL=['./','./index.html','./noticias.html','./privacidad.html','./catalogo.json','./envivo.json',

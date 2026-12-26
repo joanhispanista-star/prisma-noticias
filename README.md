@@ -42,7 +42,7 @@ node herramientas/servidor.js              # sirve la carpeta en http://localhos
 ```
 
 **El número de la versión sube en cada publicación** que toque el diseño o el código. Va en
-tres sitios y es el mismo: `V` en `sw-prisma.js`, y el `?v=5` de `noticias.html` y de
+tres sitios y es el mismo: `V` en `sw-prisma.js`, y el `?v=` de `noticias.html` y de
 `privacidad.html`. GitHub Pages le dice al navegador que guarde cada archivo 10 minutos; sin
 el número nuevo, quien recarga recién publicado recibe la página nueva con el código viejo y
 ve la portada vacía (medido el 25-dic-2026). Si se olvida, el verificador lo dice.

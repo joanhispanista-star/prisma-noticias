@@ -233,6 +233,10 @@ if(ok){ ck('los cuatro compilan y corren en el mismo ámbito',true);
         ['https://s.france24.com/media/display/1/w:1024/p:16x9/f.png','https://s.france24.com/media/display/1/w:400/p:16x9/f.png'],['https://thehill.com/wp-content/uploads/f.jpeg?w=900','https://thehill.com/wp-content/uploads/f.jpeg?w=400'],
         ['https://x.co/resizer/v2/A.jpg?auth=1&width=300&height=200',''],['https://a.co/f.jpg?width=1920','']].filter(([u,v])=>H.fotoChica(u,400)!==(v||u)).map(x=>H.fotoChica(x[0],400));
       ck('las fotos se piden del tamaño en que se ven', !chica.length, chica.join(', '));
+      const nota='https://www.cbsnews.com/news/kiev/?utm=rss';
+      ck('un titular sin foto se queda sin foto, no con la página de la noticia', ['',null,undefined,'  ',nota,'http://www.cbsnews.com/news/kiev/','#','?a=1'].every(u=>H.fotoDe(u,nota)==='')&&H.fotoDe('/img/a.jpg',nota)==='https://www.cbsnews.com/img/a.jpg');
+      const armado=ctx.robotArmar({v:1,generado:new Date().toISOString(),medios:1,items:[{title:'Explosiones en Kiev tras el fin de la tregua',link:nota,desc:'',ts:Date.now(),outlet:'cbsnews'},{title:'Finlandia derriba un objeto cerca de la frontera',link:nota+'2',desc:'',ts:Date.now(),img:'https://a.co/f.jpg',outlet:'cbsnews'}]});
+      ck('y así queda al abrir el archivo del robot', !!armado&&armado.porMedio.cbsnews.map(a=>a.img).join('|')==='|https://a.co/f.jpg', armado?JSON.stringify(armado.porMedio.cbsnews.map(a=>a.img)):'no armó');
       const R=H.resumen, largo='El presidente de EE. UU. dijo que firmará la ley. '+'La medida entra en vigor en enero y cambia las reglas de exportación para todos los países aliados. ', corte=(largo+'Los fabricantes de chips advirtieron que el efecto sobre las ventas va a ser inmediato y duradero').slice(0,220);
       ck('un resumen cortado termina en su última frase entera', R(corte,'')===largo.trim(), R(corte,'').slice(-60));
       const sinFrase=('Los fabricantes de chips advirtieron al gobierno de EE. UU. que el efecto de la nueva ley sobre las ventas a los países aliados va a ser inmediato y duradero, y que las fábricas de tres continentes tendrán que parar la producción de invierno').slice(0,220);
