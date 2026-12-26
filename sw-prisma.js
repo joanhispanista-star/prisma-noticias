@@ -17,8 +17,9 @@ const SHELL=['./','./index.html','./noticias.html','./privacidad.html','./catalo
 
 self.addEventListener('install',e=>{
   e.waitUntil(
-    // «reload»: la copia para abrir sin internet no puede salir de lo que el navegador tenía guardado
-    caches.open(CACHE).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'})))).catch(()=>{}).then(()=>self.skipWaiting())
+    // «no-cache» pregunta si cada archivo cambió: la copia no sale de algo viejo que el navegador
+    // tuviera guardado, y lo que acaba de bajar la página no se baja otra vez
+    caches.open(CACHE).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:'no-cache'})))).catch(()=>{}).then(()=>self.skipWaiting())
   );
 });
 
@@ -33,6 +34,10 @@ self.addEventListener('activate',e=>{
 // kill-switch / actualización forzada desde la página si hiciera falta
 self.addEventListener('message',e=>{ if(e.data==='skipWaiting') self.skipWaiting(); });
 
+const PLAZO=3500;
+const guardar=(req,res)=>{ if(res&&res.ok){ const cp=res.clone(); caches.open(CACHE).then(c=>c.put(req,cp)); } return res; };
+const copia=req=>caches.match(req).then(r=>r||caches.match(req,{ignoreSearch:true})).then(r=>r||(req.mode==='navigate'?caches.match('./noticias.html'):undefined));
+
 self.addEventListener('fetch',e=>{
   const req=e.request;
   if(req.method!=='GET') return;
@@ -40,14 +45,23 @@ self.addEventListener('fetch',e=>{
   // Otro origen (proxies/fuentes/APIs/YouTube/archive…) → red directa, el SW no se mete
   if(url.origin!==location.origin) return;
 
-  // Mismo origen (todo lo de SHELL): RED PRIMERO —
-  // siempre lo último cuando hay señal; si no hay red, la copia cacheada → la app abre offline.
-  // «no-cache» pregunta cada vez si el archivo cambió. GitHub Pages deja que el navegador
-  // guarde 10 minutos lo que ya bajó, y recién publicado eso mezclaba la página nueva con
-  // el código viejo.
-  e.respondWith(
-    fetch(req,{cache:'no-cache'})
-      .then(res=>{ if(res&&res.ok){ const cp=res.clone(); caches.open(CACHE).then(c=>c.put(req,cp)); } return res; })
-      .catch(()=>caches.match(req).then(r=> r || caches.match(req,{ignoreSearch:true})).then(r=> r || (req.mode==='navigate' ? caches.match('./noticias.html') : undefined)))
-  );
+  /* El diseño y el código llevan el número de la versión (app.js?v=5): salen de la copia, sin
+     esperar a la señal, y por detrás se pregunta si cambiaron. Así una copia que hubiera quedado
+     mala se arregla sola a la siguiente visita. Si el código de esta versión no está ni llega, se
+     devuelve un error y la página lo dice: con el de otra versión salía la portada vacía. En
+     «localhost», donde se trabaja, no aplica: un cambio sin número nuevo no se vería. */
+  if(url.searchParams.has('v')&&location.hostname!=='localhost'){
+    const nueva=fetch(req,{cache:'no-cache'}).then(res=>guardar(req,res));
+    e.respondWith(caches.match(req).then(r=>r||nueva).catch(()=>/\.js$/.test(url.pathname)?Response.error():copia(req)));
+    e.waitUntil(nueva.catch(()=>{}));
+    return;
+  }
+  /* Todo lo demás, de la RED: siempre lo último cuando hay señal. «no-cache» porque GitHub
+     Pages deja que el navegador guarde 10 minutos lo que ya bajó. Si no hay red, o si en
+     tres segundos y medio no contesta, sale la copia, y lo que llegue tarde queda guardado
+     para la próxima. */
+  const red=fetch(req,{cache:'no-cache'}).then(res=>guardar(req,res));
+  const lenta=new Promise(r=>setTimeout(r,PLAZO)).then(()=>copia(req)).then(r=>r||red);
+  e.respondWith(Promise.race([red,lenta]).catch(()=>copia(req)));
+  e.waitUntil(red.catch(()=>{}));
 });

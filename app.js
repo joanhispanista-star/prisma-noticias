@@ -293,6 +293,20 @@ async function raceProxies(url,names,outlet,timeout){
   }catch(e){ return null; }
 }
 /* fetch JSON con timeout (los fallbacks antes NO lo tenían → colas de minutos) */
+/* noticias.html pide el catálogo y los titulares desde su primera línea */
+const pronto=k=>{ const p=typeof PRONTO==='object'&&PRONTO&&PRONTO[k]; if(p) PRONTO[k]=null; return p||null; };
+/* El archivo del robot pesa 450 KB: con señal lenta (0,4 Mbps) son 9 segundos. Antes se cortaba
+   a los 7 aunque estuviera llegando bien, y quien entraba por primera vez se quedaba sin portada.
+   Ahora se corta cuando DEJA de llegar, no por ir despacio. */
+const aTiempo=(promesa,ms)=>{ let t; return Promise.race([promesa,new Promise((_,no)=>{ t=setTimeout(()=>no(new Error('dejó de llegar')),ms); })]).finally(()=>clearTimeout(t)); };
+async function traerJson(pedido,callado){
+  const r=await aTiempo(pedido,callado); if(!r||r.ok===false) throw new Error('no llegó');
+  if(!r.body||!r.body.getReader) return aTiempo(r.json(),30000);
+  const lector=r.body.getReader(), partes=[];
+  try{ for(;;){ const {done,value}=await aTiempo(lector.read(),callado); if(done) break; partes.push(value); } }
+  catch(e){ lector.cancel().catch(()=>{}); throw e; }
+  return JSON.parse(await new Blob(partes).text());
+}
 async function fetchJsonT(url,timeout){
   const ctrl=new AbortController(); const to=setTimeout(()=>ctrl.abort(),timeout);
   try{ const r=await fetch(url,{signal:ctrl.signal}); return await r.json(); }
@@ -460,18 +474,23 @@ function robotGuardar(doc){
     try{ Object.keys(localStorage).filter(k=>k.startsWith('nfeed_')).forEach(k=>localStorage.removeItem(k)); localStorage.setItem(RK,s); }catch(e2){}
   }
 }
-async function cargarRobot(){
+const robotGuardado=()=>{ try{ return robotArmar(JSON.parse(localStorage.getItem(RK)||'null')); }catch(e){ return null; } };
+let robotEnCamino=null;
+function cargarRobot(){
+  if(robotEnCamino) return robotEnCamino;                    // la portada, Shorts y Video lo piden a la vez: es el mismo pedido
   // como mucho una petición cada 2 minutos: GitHub entrega la misma copia durante 5
-  if(ROBOT && Date.now()-robotPedido<120000) return ROBOT;
+  if(ROBOT && Date.now()-robotPedido<120000) return Promise.resolve(ROBOT);
   robotPedido=Date.now();
-  try{
-    const doc=await fetchJsonT(ROBOT_URL,7000);
-    const r=robotArmar(doc);
-    if(r){ ROBOT=r; robotGuardar(doc); return ROBOT; }
-  }catch(e){}
-  // sin red o sin archivo: la última copia que se guardó en este aparato
-  if(!ROBOT){ try{ ROBOT=robotArmar(JSON.parse(localStorage.getItem(RK)||'null')); }catch(e){} }
-  return ROBOT;
+  robotEnCamino=(async()=>{
+    try{
+      const doc=await traerJson(pronto('robot')||fetch(ROBOT_URL),12000), r=robotArmar(doc);
+      if(r){ ROBOT=r; robotGuardar(doc); }
+    }catch(e){}
+    if(!ROBOT) ROBOT=robotGuardado();                        // sin red o sin archivo: la última copia que se guardó en este aparato
+    robotEnCamino=null;
+    return ROBOT;
+  })();
+  return robotEnCamino;
 }
 /* Los filtros de la portada NO deciden qué medios se cargan. Lo hacían, y de ahí
    salía una mentira: con «Derecha» escogida solo se cargaban los de derecha, y la
@@ -511,7 +530,9 @@ async function buildFeed(pedido){
   const medios=encendidos();
   if(!medios.length){
     FEED=[]; PORTADA.historias=[]; loading=false; $('#loadmore').style.display='none';
-    $('#feed').innerHTML=vacio('Tienes apagados todos los medios. Enciende alguno en Ajustes y vuelve.'); return;
+    $('#feed').innerHTML=CATALOGO.length?vacio('Tienes apagados todos los medios. Enciende alguno en Ajustes y vuelve.'):'';
+    if(!CATALOGO.length) sinCodigo();                        // la lista de medios no llegó: no es que estén apagados
+    return;
   }
   const porMedio=new Map();
   const juntar=()=>{ FEED=[...porMedio.values()].flat().sort((a,b)=>(b.ts||0)-(a.ts||0)); };
@@ -527,14 +548,23 @@ async function buildFeed(pedido){
   };
   /* Primero el archivo del robot, tenga la edad que tenga: la portada sale en un
      segundo y con todos los medios. Su edad se dice, no se esconde. */
-  const robot=await cargarRobot();
-  if(yo!==feedToken) return;
-  if(robot){
-    medios.forEach(o=>{ const t=robot.porMedio[o.id]; if(t) porMedio.set(o.id,t); });
+  const poner=async r=>{
+    porMedio.clear(); medios.forEach(o=>{ const t=r.porMedio[o.id]; if(t) porMedio.set(o.id,t); });
     juntar(); updateNet(); await pausa();
+    if(yo===feedToken) mostrar();
+  };
+  const traido=cargarRobot(); let puesto=null;
+  /* Quien vuelve tiene en su aparato lo de la última visita. Si la red no contesta pronto sale
+     eso, con su edad a la vista, y lo nuevo entra al llegar: antes miraba barras grises. */
+  if(!FEED.length&&!await Promise.race([traido.then(()=>true),new Promise(r=>setTimeout(r,1200,false))])){
+    if(!ROBOT) ROBOT=robotGuardado();
     if(yo!==feedToken) return;
-    mostrar();
+    if(robotFresco()) await poner(puesto=ROBOT);
   }
+  const robot=await traido;
+  if(yo!==feedToken) return;
+  if(robot&&!(puesto&&puesto.t===robot.t)) await poner(robot);
+  if(yo!==feedToken) return;
   /* Después se refresca lo que se puede sin intermediarios: los medios que se dejan
      leer desde el navegador. Con el robot parado de verdad (más de 30 h) se vuelve
      al camino largo de los puentes, que es lento pero es lo que hay. */
@@ -563,7 +593,7 @@ async function buildFeed(pedido){
   if(yo!==feedToken) return;
   viaSave(); loading=false;
   if(nuevos){ juntar(); await pausa(); if(yo!==feedToken) return; mostrar(); }
-  if(!FEED.length){ pintarLista(); repintarEspera(); }
+  if(!FEED.length){ pintarLista(); repintarEspera(); const s=$('#abierta .sk'); if(s) s.remove(); }
 }
 /* clasificación de categoría: 1) etiquetas del propio feed, 2) puntuación por palabras (ES+EN, con límites de palabra) */
 const CAT_RULES=[
@@ -1954,14 +1984,16 @@ function init(){
   // entrar por un acceso directo (#canal): por debajo queda la portada, para que «atrás» caiga ahí
   const v=location.hash.slice(1);
   if(v&&v!=='portada'&&$('#v-'+v)){ history.replaceState({v:'portada'},'',location.pathname+location.search); switchTab(v); }
-  buildFeed();
+  /* La copia para abrir sin internet se baja cuando ya hay portada: antes competía con los
+     titulares por la misma señal. */
+  const instalar=()=>{ if('serviceWorker' in navigator){ try{ navigator.serviceWorker.register('sw-prisma.js'); }catch(e){} } };
+  Promise.race([buildFeed(),new Promise(r=>setTimeout(r,15000))]).then(instalar,instalar);
   setTimeout(loadEnVivo,1500);        // la lista de canales pesa poco: con ella lista, el muro abre de una
   // volver a la app después de un rato trae lo nuevo sin tener que tocar nada
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&Date.now()-ultimaCarga>20*60000){ ultimaCarga=Date.now(); buildFeed(); } });
-  if('serviceWorker' in navigator){ try{ navigator.serviceWorker.register('sw-prisma.js'); }catch(e){} } // instalable + offline
 }
 async function boot(){
-  try{ const r=await fetch('catalogo.json',{cache:'no-cache'}); if(r&&r.ok){ const data=await r.json(); if(Array.isArray(data)&&data.length) CATALOGO=data; } }
+  try{ const r=await (pronto('catalogo')||fetch('catalogo.json',{cache:'no-cache'})); if(r&&r.ok){ const data=await r.json(); if(Array.isArray(data)&&data.length) CATALOGO=data; } }
   catch(e){ /* sin red y sin caché del SW: arrancamos con lo que haya */ }
   buildIndexes();
   init();

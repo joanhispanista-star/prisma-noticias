@@ -206,11 +206,13 @@ function ponerFoto(img,candidatas,minimo,alListo){
   };
   sigue();
 }
+// de cada foto se pide primero la versión del tamaño en que se va a ver; la original queda de respaldo
+const enChico=(l,ancho)=>l.flatMap(a=>{ const u=HISTORIAS.fotoChica(a.img,ancho); return u===a.img?[a]:[{...a,img:u},a]; });
 const conFoto=(rep,items)=>[rep,...items.filter(a=>a!==rep)].filter(a=>/^https?:/.test(a.img||''));
 function fotoFila(candidatas,minimo){
   if(!candidatas.length) return null;
   const m=el('span','fila-f'), img=el('img'); img.loading='lazy'; m.appendChild(img);
-  ponerFoto(img,candidatas.slice(0,6),minimo,a=>{ if(!a) m.remove(); });
+  ponerFoto(img,enChico(candidatas.slice(0,6),minimo>400?900:400),minimo,a=>{ if(!a) m.remove(); });
   return m;
 }
 /* cuántos medios lo cuentan → a qué tamaño va el titular */
@@ -310,7 +312,8 @@ function marcarFila(){
   $$('#feed .fila').forEach(f=>{ const si=!!PORTADA.abierta&&f.dataset.id===PORTADA.abierta; f.classList.toggle('aqui',si); const b=f.querySelector('.fila-t button'); if(b){ if(si) b.setAttribute('aria-current','true'); else b.removeAttribute('aria-current'); } });
 }
 function esqueletoLista(){
-  const feed=$('#feed'); feed.innerHTML='';
+  const feed=$('#feed'); if(feed.querySelector('.sk')) return;            // la página ya trae el suyo desde el primer instante
+  feed.innerHTML='';
   for(let i=0;i<7;i++) feed.appendChild(el('div','sk','<div class="l"></div><div class="l s"></div><div class="l r"></div>'));
 }
 
@@ -380,7 +383,7 @@ function pintarAbierta(a,h,porLector){
     <p class="letra ab-letra">${h?'Los titulares se juntan comparando palabras, y a veces esa cuenta se equivoca. El orden de la portada sale de cuántos medios traen cada historia, de cuántos países y de cuántos lados, con más peso para lo reciente.':'Prisma mira los últimos titulares de cada medio, no todo lo que publica.'}</p>`;
   if(!h) c.querySelector('.ab-ficha').appendChild(channelCard(o,true));
   const fig=c.querySelector('.ab-foto'), fotos=conFoto(a,items);
-  if(fotos.length) ponerFoto(fig.querySelector('img'),fotos.slice(0,8),420,x=>{ if(!x){ fig.remove(); return; } fig.hidden=false; fig.querySelector('figcaption').textContent='Foto: '+byId[x.outlet].nombre; });
+  if(fotos.length) ponerFoto(fig.querySelector('img'),enChico(fotos.slice(0,8),900),420,x=>{ if(!x){ fig.remove(); return; } fig.hidden=false; fig.querySelector('figcaption').textContent='Foto: '+byId[x.outlet].nombre; });
   else fig.remove();
   moverRayas(c,antes);
   marcarFila();

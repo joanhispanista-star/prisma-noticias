@@ -33,7 +33,7 @@ const appTest=appSrcRaw.replace('let CATALOGO = []','var CATALOGO = []').replace
 const makeEl=()=>{let _t='';return{set innerHTML(v){_t=String(v).replace(/<[^>]*>/g,'');},get textContent(){return _t;},set textContent(v){_t=v;},style:{},classList:{add(){},remove(){},toggle(){},contains(){return false;}},appendChild(){},addEventListener(){},setAttribute(){},getAttribute(){return null;},querySelector(){return null;},querySelectorAll(){return [];}};};
 const doc={addEventListener(){},querySelector(){return null;},querySelectorAll(){return [];},getElementById(){return null;},createElement:()=>makeEl(),head:{appendChild(){}},body:{appendChild(){}},documentElement:{style:{}}};
 let MOCK=async()=>({ok:false});
-const ctx={fetch:(...a)=>MOCK(...a),AbortController,setTimeout,clearTimeout,setInterval:()=>0,clearInterval,Promise,TextDecoder,Uint8Array,Float64Array,Intl,WeakMap,Date,Math,JSON,Set,Map,Array,Object,String,Number,Boolean,RegExp,URL,isNaN,parseInt,parseFloat,encodeURIComponent,decodeURIComponent,console,
+const ctx={fetch:(...a)=>MOCK(...a),AbortController,Blob,setTimeout,clearTimeout,setInterval:()=>0,clearInterval,Promise,TextDecoder,Uint8Array,Float64Array,Intl,WeakMap,Date,Math,JSON,Set,Map,Array,Object,String,Number,Boolean,RegExp,URL,isNaN,parseInt,parseFloat,encodeURIComponent,decodeURIComponent,console,
   document:doc,navigator:{onLine:true,userAgent:'node',language:'es',serviceWorker:{register(){return Promise.resolve();}}},
   location:{href:'https://x/noticias.html',origin:'https://x',reload(){}},localStorage:{getItem:()=>null,setItem(){},removeItem(){}},
   DOMParser:function(){this.parseFromString=()=>({getElementsByTagName:()=>[]});},speechSynthesis:{getVoices:()=>[],addEventListener(){},removeEventListener(){},cancel(){},speak(){}},matchMedia:()=>({matches:false,addEventListener(){}}),caches:undefined,
@@ -76,6 +76,31 @@ if(ok){ ck('los cuatro compilan y corren en el mismo ámbito',true);
         const antes=+(de[1]||de[2]), cambio=(git(['diff','--name-only','origin/main','--','sw-prisma.js',...guarda.map(f=>f.slice(2).split('?')[0]).filter(Boolean)])||'').split('\n').filter(Boolean);
         ck('si cambió algo de lo publicado, la versión subió', !cambio.length||V>antes, cambio.length?'publicada v='+antes+', aquí v='+V+', '+cambio.length+' archivos distintos':'todo igual a lo publicado');
       }
+      /* Con mala señal. El 25-dic-2026 quien entraba por primera vez con 0,4 Mbps veía 7 segundos de
+         página vacía, y el archivo del robot se cortaba a los 7 aunque estuviera llegando bien. */
+      const pide=k=>(shell.match(new RegExp(k+":fetch\\('([^']+)'"))||[])[1];
+      ck('la página pide los datos desde su primera línea, antes del diseño', shell.indexOf('var PRONTO=')>0&&shell.indexOf('var PRONTO=')<shell.indexOf('estilos.css')&&pide('catalogo')==='catalogo.json'&&pide('robot')===E('ROBOT_URL'));
+      ck('y trae ya puestas las barras de espera', /<div id="feed"><div class="sk">/.test(shell));
+      ck('si falta un pedazo del código, lo dice', SCRIPTS.every(f=>shell.includes('<script src="'+f+'?v='+V+'" onerror="sinCodigo()">')));
+      const espera=(ms,x)=>new Promise(r=>setTimeout(()=>r(x),ms)), trozos='{"items":[1,2,3]}'.match(/.{1,3}/g).map(t=>new TextEncoder().encode(t));
+      const goteo=(cada,hasta)=>{ let i=0; return {ok:true,body:{getReader:()=>({read:()=>i>=hasta?new Promise(()=>{}):espera(cada,i<trozos.length?{done:false,value:trozos[i++]}:{done:true}),cancel:async()=>{}})}}; };
+      const lento=await ctx.traerJson(Promise.resolve(goteo(25,99)),80).catch(e=>e.message), mudo=await ctx.traerJson(Promise.resolve(goteo(5,3)),80).catch(e=>e.message);
+      ck('lo que llega despacio no se corta, y lo que deja de llegar sí', lento&&lento.items&&lento.items.length===3&&mudo==='dejó de llegar', JSON.stringify(lento)+' / '+mudo);
+
+      // el modo sin internet, con una red que contesta, otra que nunca contesta y otra caída
+      const nunca=()=>new Promise(()=>{}), caida=async()=>{ throw new TypeError('sin red'); }, llega=async()=>({ok:true,de:'red',clone(){return this;}});
+      const pedir=async(dir,red,guardado,modo)=>{
+        const oye={}, W={URL,Promise,setTimeout,Request:function(u){this.url=u;},Response:{error:()=>({de:'error'})},location:{origin:'https://p.io',hostname:'p.io'},self:{addEventListener:(k,f)=>{oye[k]=f;}},fetch:red,
+          caches:{open:async()=>({put(){}}),match:async(r,o)=>{ const u=(r.url||r).replace('https://p.io/','').replace('./',''), sin=x=>x.split('?')[0]; return guardado.some(g=>o&&o.ignoreSearch?sin(g)===sin(u):g===u)?{de:'copia'}:undefined; }}};
+        vm.createContext(W); vm.runInContext(sw.replace('PLAZO=3500','PLAZO=30'),W);
+        let r; oye.fetch({request:{method:'GET',url:'https://p.io/'+dir,mode:modo||'no-cors'},respondWith(p){r=p;},waitUntil(){}});
+        return ((await Promise.race([r,espera(400,{de:'nada'})]))||{de:'nada'}).de;
+      };
+      const casos=[['app.js?v=9',nunca,['app.js?v=9'],'copia'],['app.js?v=9',llega,[],'red'],['app.js?v=9',caida,['app.js?v=8'],'error'],['estilos.css?v=9',caida,['estilos.css?v=8'],'copia'],
+        ['catalogo.json',llega,['catalogo.json'],'red'],['catalogo.json',nunca,['catalogo.json'],'copia'],['catalogo.json',caida,['catalogo.json'],'copia'],['?desde=inicio',caida,['noticias.html'],'copia','navigate']], salio=[];
+      for(const [dir,red,g,debe,modo] of casos){ const de=await pedir(dir,red,g,modo); if(de!==debe) salio.push(dir+': '+de+' y era '+debe); }
+      ck('con red lenta o caída sale la copia, y nunca el código de otra versión', !salio.length, salio.join(', ')||casos.length+' casos');
+
       const ids=[...shell.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
       ck('ningún id repetido en la página', new Set(ids).size===ids.length, ids.filter((x,i)=>ids.indexOf(x)!==i).join(', '));
       const pedidos=[...new Set([...(appSrcRaw+rd('portada.js')+rd('mapa.js')).matchAll(/\$\('#([\w-]+)'\)/g)].map(m=>m[1]))];
@@ -204,6 +229,10 @@ if(ok){ ck('los cuatro compilan y corren en el mismo ámbito',true);
       ck('sí lo es: los archivos desclasificados', T('Los 10 archivos más enigmáticos sobre ovnis',m('rt'),'https://actualidad-rt.com/viral/644615-ovnis-desclasificados')!=='');
       ck('repara también la «í» que llega sin su mitad', H.letras('Wuilker FarÃÃ±ez prefiriÃ³ asÃ la loterÃa de Diomedes DÃaz')==='Wuilker Faríñez prefirió así la lotería de Diomedes Díaz'&&H.letras('SÃO PAULO NÃO PARA')==='SÃO PAULO NÃO PARA', H.letras('Wuilker FarÃÃ±ez prefiriÃ³ asÃ la loterÃa de Diomedes DÃaz'));
       ck('las fotos van por https, y lo que no es una dirección no entra', H.fotoDe('http://images.euronews.com/f.jpg?17')==='https://images.euronews.com/f.jpg?17' && ['javascript:alert(1)','data:image/gif;base64,R0','uploads/f.jpg','','https://b.scorecardresearch.com/p?c1=2'].every(u=>H.fotoDe(u)===''));
+      const chica=[['https://static01.nyt.com/a/b-mediumSquareAt3X-v2.jpg','https://static01.nyt.com/a/b-mediumThreeByTwo440.jpg'],['https://x.co/resizer/v2/A.jpg?auth=1&smart=true&width=1920&height=1080','https://x.co/resizer/v2/A.jpg?auth=1&smart=true&width=400'],
+        ['https://s.france24.com/media/display/1/w:1024/p:16x9/f.png','https://s.france24.com/media/display/1/w:400/p:16x9/f.png'],['https://thehill.com/wp-content/uploads/f.jpeg?w=900','https://thehill.com/wp-content/uploads/f.jpeg?w=400'],
+        ['https://x.co/resizer/v2/A.jpg?auth=1&width=300&height=200',''],['https://a.co/f.jpg?width=1920','']].filter(([u,v])=>H.fotoChica(u,400)!==(v||u)).map(x=>H.fotoChica(x[0],400));
+      ck('las fotos se piden del tamaño en que se ven', !chica.length, chica.join(', '));
       const R=H.resumen, largo='El presidente de EE. UU. dijo que firmará la ley. '+'La medida entra en vigor en enero y cambia las reglas de exportación para todos los países aliados. ', corte=(largo+'Los fabricantes de chips advirtieron que el efecto sobre las ventas va a ser inmediato y duradero').slice(0,220);
       ck('un resumen cortado termina en su última frase entera', R(corte,'')===largo.trim(), R(corte,'').slice(-60));
       const sinFrase=('Los fabricantes de chips advirtieron al gobierno de EE. UU. que el efecto de la nueva ley sobre las ventas a los países aliados va a ser inmediato y duradero, y que las fábricas de tres continentes tendrán que parar la producción de invierno').slice(0,220);

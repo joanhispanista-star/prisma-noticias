@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Prisma · Noticias del mundo</title>
+<script>
+/* El catálogo y los titulares se piden ya, mientras baja el código y no después. Va antes del
+   diseño a propósito: un guion escrito detrás de él espera a que llegue. */
+var PRONTO={catalogo:fetch('catalogo.json',{cache:'no-cache'}),robot:fetch('https://raw.githubusercontent.com/joanhispanista-star/prisma-noticias/datos/titulares.json')};
+Object.values(PRONTO).forEach(p=>p.catch(()=>{}));
+/* Con mala señal puede faltar un pedazo de la página: se dice, en vez de quedarse cargando. */
+function sinCodigo(){ document.getElementById('feed').innerHTML='<div class="empty"><p>La página no alcanzó a llegar completa. Revisa tu conexión y <button type="button" class="enlace" onclick="location.reload()">vuelve a intentarlo</button>.</p></div>'; }
+</script>
 <meta name="description" content="Las noticias del mundo contadas por 221 medios de todos los lados. Cada historia muestra quién la cuenta, desde dónde y de quién es ese medio.">
 <meta name="theme-color" content="#17181c">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -147,11 +155,12 @@
       <p class="leyenda" id="viewHint">Cada raya es un medio, puesta según su lado. El tamaño del titular sale de cuántos lo cuentan: aquí nadie escoge.</p>
       <div id="chipSolo" class="chip-solo" hidden></div>
       <button class="novedad" id="novedad" hidden></button>
-      <div id="feed"></div>
+      <div id="feed"><div class="sk"><div class="l"></div><div class="l s"></div><div class="l r"></div></div><div class="sk"><div class="l"></div><div class="l s"></div><div class="l r"></div></div><div class="sk"><div class="l"></div><div class="l s"></div><div class="l r"></div></div><div class="sk"><div class="l"></div><div class="l s"></div><div class="l r"></div></div><div class="sk"><div class="l"></div><div class="l s"></div><div class="l r"></div></div><div class="sk"><div class="l"></div><div class="l s"></div><div class="l r"></div></div><div class="sk"><div class="l"></div><div class="l s"></div><div class="l r"></div></div></div>
+      <noscript><div class="empty"><p>Prisma necesita que JavaScript esté encendido en tu navegador.</p></div></noscript>
       <div class="loadmore" id="loadmore" style="display:none"><button class="btn btn-ghost" id="btnMore">Ver más</button></div>
     </div>
 
-    <article class="abierta" id="abierta" tabindex="-1" aria-label="Historia abierta"><div class="ab-n"></div></article>
+    <article class="abierta" id="abierta" tabindex="-1" aria-label="Historia abierta"><div class="ab-n"><div class="sk"><div class="l"></div><div class="l s"></div><div class="l r"></div></div></div></article>
   </section>
 
   <!-- ===================== MAPA ===================== -->
@@ -541,9 +550,9 @@
 <audio id="audio" crossorigin="anonymous"></audio>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="historias.js?v=5"></script>
-<script src="portada.js?v=5"></script>
-<script src="mapa.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="historias.js?v=5" onerror="sinCodigo()"></script>
+<script src="portada.js?v=5" onerror="sinCodigo()"></script>
+<script src="mapa.js?v=5" onerror="sinCodigo()"></script>
+<script src="app.js?v=5" onerror="sinCodigo()"></script>
 </body>
 </html>

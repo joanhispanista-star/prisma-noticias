@@ -319,6 +319,19 @@ function fotoDe(direccion,enlace){
 // la primera que sirva de verdad, de las que vienen dentro del texto; un <img> de 1×1 es otro contador
 const fotosDelTexto=html=>(String(html||'').match(/<img\b[^>]*>/gi)||[]).filter(e=>!/\b(?:width|height)\s*=\s*["']?[01](?:px)?["'\s/>]/i.test(e)).map(e=>(e.match(/\ssrc\s*=\s*["']([^"']+)["']/i)||['',''])[1]);
 
-return {agrupar,palabras,titularLimpio,resumen,fotoDe,fotosDelTexto,sinDibujitos,letras,idioma,HORAS,ES_INDICE};
+/* La misma foto, en el tamaño en que se va a ver. El 25-dic-2026 la portada bajaba fotos de 1.800
+   puntos para un cuadrito de 92: una pesaba 1.860 KB y pedida de 400 pesa 23. Estos sistemas de
+   fotos dejan escribir el ancho en la dirección (se probaron uno por uno); quien llama guarda la
+   original de respaldo, por si alguno cambia sus reglas. */
+function fotoChica(u,ancho){
+  const baja=(todo,antes,n)=>+n>ancho?antes+ancho:todo;
+  if(/^https:\/\/static01\.nyt\.com\//.test(u)) return u.replace(/-mediumSquareAt3X(?:-v\d+)?\.(jpg|png)$/,(ancho>440?'-articleLarge':'-mediumThreeByTwo440')+'.$1');
+  if(/\/resizer\/v2\//.test(u)){ const v=u.replace(/([?&]width=)(\d+)/,baja); return v===u?u:v.replace(/&height=\d+/,''); }
+  if(/\.(?:france24\.com|rfi\.fr)\/media\/display\//.test(u)) return u.replace(/(\/w:)(\d+)/,baja);
+  if(/\/wp-content\//.test(u)) return u.replace(/([?&]w=)(\d+)/,baja);
+  return u;
+}
+
+return {agrupar,palabras,titularLimpio,resumen,fotoDe,fotosDelTexto,fotoChica,sinDibujitos,letras,idioma,HORAS,ES_INDICE};
 })();
 if(typeof module!=='undefined'&&module.exports) module.exports=HISTORIAS;

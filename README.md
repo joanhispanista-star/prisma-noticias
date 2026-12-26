@@ -47,6 +47,14 @@ tres sitios y es el mismo: `V` en `sw-prisma.js`, y el `?v=5` de `noticias.html`
 el número nuevo, quien recarga recién publicado recibe la página nueva con el código viejo y
 ve la portada vacía (medido el 25-dic-2026). Si se olvida, el verificador lo dice.
 
+**Con mala señal.** La página pide el catálogo y los titulares desde su primera línea (`PRONTO`,
+arriba en `noticias.html`), sin esperar a que baje el código, y trae ya puestas las barras de
+espera. El archivo del robot se corta cuando deja de llegar, no por ir despacio. Quien vuelve ve
+lo de su última visita, con la edad a la vista, mientras baja lo nuevo. Y de cada foto se pide el
+tamaño en que se va a ver (`fotoChica`, en `historias.js`), con la original de respaldo. Medido
+el 25-dic-2026 con 0,4 Mbps: la primera visita pasa de 23 a 17 segundos, y la del que vuelve al
+otro día, de 7,9 a 1,8. Las fotos de la portada, de 1.422 a 665 KB.
+
 ## Cómo se decide qué sale en “En vivo”
 No por fama ni por el título de la emisión: **por el reloj**. Las herramientas
 preguntan a YouTube canal por canal quién está emitiendo y **desde cuándo**. Una
