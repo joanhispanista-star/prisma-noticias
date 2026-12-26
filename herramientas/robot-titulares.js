@@ -22,7 +22,7 @@
 // Sin dependencias a propósito: GitHub lo corre sin instalar nada.
 const fs = require('fs'), path = require('path');
 const DIR = path.join(__dirname, '..');
-const { titularLimpio, resumen, letras, ES_INDICE } = require('../historias.js');        // qué es un titular y qué no: la misma regla que la app
+const { titularLimpio, resumen, letras, fotoDe, fotosDelTexto, ES_INDICE } = require('../historias.js');        // qué es un titular y qué no: la misma regla que la app
 const SALIDA = path.resolve(process.argv[2] || path.join(__dirname, 'salida'));
 
 const UA = 'Mozilla/5.0 (compatible; PrismaNoticias/1.0; +https://joanhispanista-star.github.io/prisma-noticias/)';
@@ -62,16 +62,18 @@ function atributo(etq, nombre) {               // valor de nombre="…" dentro d
 const etiquetas = (bloque, nombre) => bloque.match(new RegExp('<' + escRe(nombre) + '(?:\\s[^>]*)?/?>', 'gi')) || [];
 
 /* ---------- la foto, con el mismo orden de preferencia que pickImg() en la app ---------- */
-function foto(bloque, descCruda) {
+function foto(bloque, descCruda, enlace) {
+  const c = [];
   for (const e of etiquetas(bloque, 'media:content')) {
     const u = atributo(e, 'url'), ty = atributo(e, 'type'), me = atributo(e, 'medium');
-    if (u && (me === 'image' || /image/.test(ty) || /\.(jpg|jpeg|png|webp)/i.test(u))) return u;
+    if (me === 'image' || /image/.test(ty) || /\.(jpg|jpeg|png|webp)/i.test(u)) c.push(u);
   }
-  for (const e of etiquetas(bloque, 'media:thumbnail')) { const u = atributo(e, 'url'); if (u) return u; }
-  for (const e of etiquetas(bloque, 'enclosure')) { if (/image/.test(atributo(e, 'type')) && atributo(e, 'url')) return atributo(e, 'url'); }
-  for (const e of etiquetas(bloque, 'itunes:image')) { const u = atributo(e, 'href'); if (u) return u; }
-  const m = desEntidades(sinCdata(descCruda || '')).match(/<img[^>]+src=["']([^"']+)["']/i);
-  return m ? m[1] : '';
+  for (const e of etiquetas(bloque, 'media:thumbnail')) c.push(atributo(e, 'url'));
+  for (const e of etiquetas(bloque, 'enclosure')) if (/image/.test(atributo(e, 'type'))) c.push(atributo(e, 'url'));
+  for (const e of etiquetas(bloque, 'itunes:image')) c.push(atributo(e, 'href'));
+  c.push(...fotosDelTexto(desEntidades(sinCdata(descCruda || ''))));
+  for (const u of c) { const limpia = u && fotoDe(u, enlace); if (limpia) return limpia; }
+  return '';
 }
 
 const SECCION = /\/(mundo|internacional|world|politic[ao]|economi[ao]|business|money|tecnolog[ií]a|technology|tech|ciencia|science|salud|health|deporte|sport|cultura|culture|entertainment|espectaculos|farandula|gente|opinion)\b/i;
@@ -103,7 +105,7 @@ function leerFeed(xml, medioId) {
       if (cats.length >= 6) break;
     }
     const secc = (enlace.match(SECCION) || [])[1]; if (secc) cats.push(secc.toLowerCase());
-    salida.push({ title: t, link: enlace, desc: resumen(texto(descCruda), t), ts, img: foto(b, descCruda), outlet: medioId, cats });
+    salida.push({ title: t, link: enlace, desc: resumen(texto(descCruda), t), ts, img: foto(b, descCruda, enlace), outlet: medioId, cats });
   }
   return salida;
 }

@@ -233,14 +233,14 @@ async function fetchViaAny(url,timeout=8000){
 /* ---------- parseo RSS/Atom ---------- */
 function tag(node,name){ const e=node.getElementsByTagName(name); return e&&e[0]?e[0]:null; }
 function tagText(node,name){ const e=tag(node,name); return e? (e.textContent||'').trim():''; }
-function pickImg(node,desc){
-  // media:content / media:thumbnail
-  const mc=node.getElementsByTagName('media:content');
-  for(const m of mc){ const u=m.getAttribute('url'); const ty=m.getAttribute('type')||''; const me=m.getAttribute('medium')||''; if(u&&(me==='image'||/image/.test(ty)||/\.(jpg|jpeg|png|webp)/i.test(u))) return u; }
-  const mt=node.getElementsByTagName('media:thumbnail'); if(mt[0]&&mt[0].getAttribute('url')) return mt[0].getAttribute('url');
-  const en=node.getElementsByTagName('enclosure'); for(const e of en){ const ty=e.getAttribute('type')||''; if(/image/.test(ty)&&e.getAttribute('url')) return e.getAttribute('url'); }
-  const it=node.getElementsByTagName('itunes:image'); if(it[0]&&it[0].getAttribute('href')) return it[0].getAttribute('href');
-  const m=(desc||'').match(/<img[^>]+src=["']([^"']+)["']/i); if(m) return m[1];
+function pickImg(node,desc,enlace){
+  const c=[], de=(n,k)=>[...node.getElementsByTagName(n)].forEach(e=>c.push(e.getAttribute(k)||''));
+  for(const m of node.getElementsByTagName('media:content')){ const u=m.getAttribute('url')||''; if(m.getAttribute('medium')==='image'||/image/.test(m.getAttribute('type')||'')||/\.(jpg|jpeg|png|webp)/i.test(u)) c.push(u); }
+  de('media:thumbnail','url');
+  for(const e of node.getElementsByTagName('enclosure')) if(/image/.test(e.getAttribute('type')||'')) c.push(e.getAttribute('url')||'');
+  de('itunes:image','href');
+  c.push(...HISTORIAS.fotosDelTexto(desc));
+  for(const u of c){ const limpia=u&&HISTORIAS.fotoDe(u,enlace); if(limpia) return limpia; }
   return '';
 }
 function parseFeed(xml, outlet){
@@ -266,7 +266,7 @@ function parseFeed(xml, outlet){
     const cats=[...n.getElementsByTagName('category')].map(c=>((c.getAttribute&&c.getAttribute('term'))||c.textContent||'').trim().toLowerCase()).filter(Boolean).slice(0,6);
     const secc=(link.match(/\/(mundo|internacional|world|politic[ao]|economi[ao]|business|money|tecnolog[ií]a|technology|tech|ciencia|science|salud|health|deporte|sport|cultura|culture|entertainment|espectaculos|farandula|gente|opinion)\b/i)||[])[1];
     if(secc) cats.push(secc.toLowerCase());
-    const img=pickImg(n,descRaw);
+    const img=pickImg(n,descRaw,link);
     ftitle=HISTORIAS.titularLimpio(ftitle,outlet,link); if(!ftitle||!ts) continue;      // la misma regla que usa el robot: sin fecha no se sabe si es de hoy
     out.push({title:ftitle,link,desc,ts,img,outlet:outlet.id,cats});
   }
@@ -340,7 +340,7 @@ async function fetchOutletItems(outlet){
         if(j&&j.status==='ok'&&Array.isArray(j.items)){
           const it=j.items.map(x=>({title:stripHtml(x.title),link:x.link,
             desc:stripHtml(x.description||x.content||'').slice(0,320),
-            ts:Date.parse(x.pubDate)||0, img:x.thumbnail||(x.enclosure&&x.enclosure.link)||'', outlet:outlet.id})).map(a=>Object.assign(a,{title:HISTORIAS.titularLimpio(a.title,outlet,a.link)})).filter(a=>a.title&&a.ts);
+            ts:Date.parse(x.pubDate)||0, img:HISTORIAS.fotoDe(x.thumbnail||(x.enclosure&&x.enclosure.link),x.link), outlet:outlet.id})).map(a=>Object.assign(a,{title:HISTORIAS.titularLimpio(a.title,outlet,a.link)})).filter(a=>a.title&&a.ts);
           if(it.length) return it; } }catch(e){ puenteFallo('rss2json'); }
     }
   }
@@ -434,7 +434,7 @@ function robotArmar(doc){
      anuncios de tarjetas de crédito, y la app los mostraba como titulares de hoy. */
   for(const a of doc.items){
     const o=a&&byId[a.outlet]; if(!o||!a.ts) continue;
-    a.title=HISTORIAS.titularLimpio(a.title,o,a.link); a.desc=HISTORIAS.letras(a.desc);
+    a.title=HISTORIAS.titularLimpio(a.title,o,a.link); a.desc=HISTORIAS.letras(a.desc); a.img=HISTORIAS.fotoDe(a.img,a.link);
     if(a.title) (porMedio[a.outlet]=porMedio[a.outlet]||[]).push(a);
   }
   const medios=new Set(Object.keys(porMedio));

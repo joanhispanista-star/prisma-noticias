@@ -10,7 +10,7 @@ let pass=0,fail=0; const ck=(n,c,x='')=>{ (c?pass++:fail++); console.log((c?'  �
 
 const appSrcRaw=rd('app.js'), catJson=rd('catalogo.json'), shell=rd('noticias.html');
 // los scripts, en el orden en que los carga la página: comparten el ámbito, y un nombre repetido la rompe entera
-const SCRIPTS=[...shell.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1]);
+const SCRIPTS=[...shell.matchAll(/<script src="([^"?]+)/g)].map(m=>m[1]);
 
 console.log('[1] catalogo.json válido');
 let CAT; try{ CAT=JSON.parse(catJson); }catch(e){ ck('parsea como JSON',false,e.message); }
@@ -54,17 +54,28 @@ if(ok){ ck('los cuatro compilan y corren en el mismo ámbito',true);
     ck('offline: boot no lanza y arranca igual', !threw && ctx.__init===true);
 
     console.log('[3] cascarón noticias.html');
-    ck('enlaza estilos.css', shell.includes('href="estilos.css"'));
+    ck('enlaza estilos.css', shell.includes('href="estilos.css?v='));
     ck('sin <style> ni catálogo embebidos', !shell.includes('<style>') && !shell.includes('__CATALOGO__'));
     ck('registra el SW', appSrcRaw.includes("navigator.serviceWorker.register('sw-prisma.js')"));
     {
       // si el modo sin internet olvida uno de estos archivos, la app no abre sin señal
-      const sw=rd('sw-prisma.js'), guarda=(sw.match(/const SHELL=\[([\s\S]*?)\]/)||['',''])[1];
-      const locales=[...new Set([...SCRIPTS,...[...shell.matchAll(/(?:href|src)="([^":#?]+\.(?:css|html|webmanifest|png|json))"/g)].map(m=>m[1]),
+      const sw=rd('sw-prisma.js'), S={self:{addEventListener(){}}};
+      vm.createContext(S); vm.runInContext(sw+';self.lista=SHELL;self.version=V;',S);
+      const guarda=S.self.lista, V=S.self.version, pagina=shell+rd('privacidad.html');
+      const locales=[...new Set([...[...pagina.matchAll(/(?:href|src)="([^":#?]+\.(?:css|js|html|webmanifest|png|json)(?:\?v=\d+)?)"/g)].map(m=>m[1]),
         ...[...(appSrcRaw+rd('mapa.js')+rd('portada.js')).matchAll(/fetch\('([^':]+\.json)'/g)].map(m=>m[1])])];
-      const faltan=locales.filter(f=>!guarda.includes("'./"+f+"'"));
+      const faltan=locales.filter(f=>!guarda.includes('./'+f));
       ck('el modo sin internet guarda todo lo que la página pide de aquí', locales.length>8&&!faltan.length, faltan.join(', ')||locales.length+' archivos');
-      ck('y todo lo que guarda existe', (guarda.match(/'\.\/[^']+'/g)||[]).every(f=>fs.existsSync(path.join(DIR,f.slice(3,-1)))));
+      ck('y todo lo que guarda existe', guarda.every(f=>fs.existsSync(path.join(DIR,f.slice(2).split('?')[0]))));
+      const sinNumero=[...pagina.matchAll(/(?:href|src)="([^":?]+\.(?:css|js)[^"]*)"/g)].map(m=>m[1]).filter(f=>!f.endsWith('?v='+V));
+      ck('el diseño y el código se piden con el número de la versión', V>0&&!sinNumero.length, sinNumero.join(', ')||'v='+V);
+      // si cambió algo de lo publicado y el número es el mismo, quien entró hace poco ve la página nueva con el código viejo
+      const git=a=>{ try{ return require('child_process').execFileSync('git',a,{cwd:DIR,encoding:'utf8',stdio:['ignore','pipe','ignore']}); }catch(e){ return null; } };
+      const publicado=git(['show','origin/main:sw-prisma.js']), de=publicado&&publicado.match(/const V=(\d+)|prisma-shell-v(\d+)/);
+      if(de){
+        const antes=+(de[1]||de[2]), cambio=(git(['diff','--name-only','origin/main','--','sw-prisma.js',...guarda.map(f=>f.slice(2).split('?')[0]).filter(Boolean)])||'').split('\n').filter(Boolean);
+        ck('si cambió algo de lo publicado, la versión subió', !cambio.length||V>antes, cambio.length?'publicada v='+antes+', aquí v='+V+', '+cambio.length+' archivos distintos':'todo igual a lo publicado');
+      }
       const ids=[...shell.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
       ck('ningún id repetido en la página', new Set(ids).size===ids.length, ids.filter((x,i)=>ids.indexOf(x)!==i).join(', '));
       const pedidos=[...new Set([...(appSrcRaw+rd('portada.js')+rd('mapa.js')).matchAll(/\$\('#([\w-]+)'\)/g)].map(m=>m[1]))];
@@ -129,6 +140,8 @@ if(ok){ ck('los cuatro compilan y corren en el mismo ámbito',true);
         ck('RSS: CDATA y entidades dobles quedan limpias', a[0]&&a[0].title==='Sube el dólar "más de lo previsto"', a[0]&&a[0].title);
         ck('RSS: el resumen sale sin etiquetas', a[0]&&a[0].desc==='El peso cae.', a[0]&&a[0].desc);
         ck('RSS: saca la foto del resumen', a[0]&&a[0].img==='https://medio.test/f.jpg');
+        const conPixel=R.leerFeed('<rss><channel><item><title>Lluvias en Bogotá esta tarde</title><link>https://medio.test/a/nota</link><description>&lt;img src="http://secure-uk.imrworldwide.com/cgi-bin/m?cid=x"&gt;&lt;img src="https://medio.test/p.gif" width="1" height="1"&gt;&lt;img src="fotos/f.jpg" width="100"&gt;</description></item></channel></rss>','m1');
+        ck('RSS: un contador de visitas no es una foto', conPixel[0]&&conPixel[0].img==='https://medio.test/a/fotos/f.jpg', conPixel[0]&&conPixel[0].img);
         ck('RSS: fecha, medio y sección', a[0]&&a[0].ts===Date.parse('Sat, 14 Nov 2026 10:00:00 GMT')&&a[0].outlet==='m1'&&a[0].cats.includes('economía')&&a[0].cats.includes('economia'));
         ck('Google News: quita la coletilla " - Medio"', a[1]&&a[1].title==='Lluvias en Bogotá', a[1]&&a[1].title);
         const atom='<feed><entry><title type="html">Acuerdo &amp;amp; paz</title><link rel="self" href="https://x.test/self"/>'
@@ -190,6 +203,7 @@ if(ok){ ck('los cuatro compilan y corren en el mismo ámbito',true);
       no('The future of AI innovation depends on improving lives',m('nationalpost'),'un artículo pagado','https://nationalpost.com/sponsored/the-future-of-ai');
       ck('sí lo es: los archivos desclasificados', T('Los 10 archivos más enigmáticos sobre ovnis',m('rt'),'https://actualidad-rt.com/viral/644615-ovnis-desclasificados')!=='');
       ck('repara también la «í» que llega sin su mitad', H.letras('Wuilker FarÃÃ±ez prefiriÃ³ asÃ la loterÃa de Diomedes DÃaz')==='Wuilker Faríñez prefirió así la lotería de Diomedes Díaz'&&H.letras('SÃO PAULO NÃO PARA')==='SÃO PAULO NÃO PARA', H.letras('Wuilker FarÃÃ±ez prefiriÃ³ asÃ la loterÃa de Diomedes DÃaz'));
+      ck('las fotos van por https, y lo que no es una dirección no entra', H.fotoDe('http://images.euronews.com/f.jpg?17')==='https://images.euronews.com/f.jpg?17' && ['javascript:alert(1)','data:image/gif;base64,R0','uploads/f.jpg','','https://b.scorecardresearch.com/p?c1=2'].every(u=>H.fotoDe(u)===''));
       const R=H.resumen, largo='El presidente de EE. UU. dijo que firmará la ley. '+'La medida entra en vigor en enero y cambia las reglas de exportación para todos los países aliados. ', corte=(largo+'Los fabricantes de chips advirtieron que el efecto sobre las ventas va a ser inmediato y duradero').slice(0,220);
       ck('un resumen cortado termina en su última frase entera', R(corte,'')===largo.trim(), R(corte,'').slice(-60));
       const sinFrase=('Los fabricantes de chips advirtieron al gobierno de EE. UU. que el efecto de la nueva ley sobre las ventas a los países aliados va a ser inmediato y duradero, y que las fábricas de tres continentes tendrán que parar la producción de invierno').slice(0,220);

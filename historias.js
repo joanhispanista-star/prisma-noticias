@@ -305,6 +305,20 @@ function titularLimpio(titulo,medio,enlace){
   return t;
 }
 
-return {agrupar,palabras,titularLimpio,resumen,sinDibujitos,letras,idioma,HORAS,ES_INDICE};
+/* ---------- la foto de un titular ----------
+   Algunos medios meten en su RSS el contador de visitas como si fuera una foto (El Mundo, el de
+   Nielsen): pedirla le entrega la dirección del lector a una empresa de medición. Las que llegan
+   con http van por https, que es lo único que carga una página segura, y las escritas a medias
+   (uploads/foto.jpg) se completan con el sitio de la nota. */
+const CONTADOR=/(?:^|\.)(?:imrworldwide|scorecardresearch|doubleclick|google-analytics|googletagmanager|googlesyndication|quantserve|chartbeat|feedburner|feedsportal|facebook|xiti|hotjar|omtrdc|2o7|adnxs)\.(?:com|net)$|^(?:pixel|stats|track(?:ing|er)?|count(?:er)?|contador)\./i;
+function fotoDe(direccion,enlace){
+  let d; try{ d=new URL(String(direccion||'').trim(),/^https?:/i.test(enlace||'')?enlace:undefined); }catch(e){ return ''; }
+  if(!/^https?:$/.test(d.protocol)||CONTADOR.test(d.hostname)) return '';
+  d.protocol='https:'; return d.href;
+}
+// la primera que sirva de verdad, de las que vienen dentro del texto; un <img> de 1×1 es otro contador
+const fotosDelTexto=html=>(String(html||'').match(/<img\b[^>]*>/gi)||[]).filter(e=>!/\b(?:width|height)\s*=\s*["']?[01](?:px)?["'\s/>]/i.test(e)).map(e=>(e.match(/\ssrc\s*=\s*["']([^"']+)["']/i)||['',''])[1]);
+
+return {agrupar,palabras,titularLimpio,resumen,fotoDe,fotosDelTexto,sinDibujitos,letras,idioma,HORAS,ES_INDICE};
 })();
 if(typeof module!=='undefined'&&module.exports) module.exports=HISTORIAS;
