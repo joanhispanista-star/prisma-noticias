@@ -3,21 +3,19 @@
   "canal": "UC_lEiu6917IJz03TnntWUaQ",
   "nombre": "CNN en Español",
   "medio": "cnn",
-  "pais": "EE.UU.",
+  "pais": "Estados Unidos",
   "region": "EE.UU.",
   "lang": "es",
-  "visto": "CNN Noticias, en vivo: sigue la última hora del mundo",
-  "horasAlAire": 7030
+  "vid": "Qr61waJ6AZg"
  },
  {
   "canal": "UC7QZIf0dta-XPXsp9Hv4dTw",
-  "nombre": "RTVE · Canal 24H",
+  "nombre": "Canal 24 Horas, de RTVE",
   "medio": "rtve",
   "pais": "España",
   "region": "España",
   "lang": "es",
-  "visto": "🔴DIRECTO | CANAL 24H | TODA LA ACTUALIDAD NACIONAL E INTERNACIONAL | RTVE Noticias",
-  "horasAlAire": 3430
+  "vid": "b4tE5aKhtlg"
  },
  {
   "canal": "UCT4Jg8h03dD0iN3Pb5L0PMA",
@@ -26,28 +24,25 @@
   "pais": "Alemania",
   "region": "Europa",
   "lang": "es",
-  "visto": "🔴 DW Español | En vivo",
-  "horasAlAire": 2399
+  "vid": "yZh3xsFqCt8"
  },
  {
   "canal": "UCFxHplbcoJK9m70c4VyTIxg",
   "nombre": "Milenio",
   "medio": "milenio",
-  "pais": "Mexico",
+  "pais": "México",
   "region": "Latinoamérica",
   "lang": "es",
-  "visto": "Milenio Noticias EN VIVO",
-  "horasAlAire": 652
+  "vid": "Rj6FtuRlu5o"
  },
  {
   "canal": "UCv5Oy_TJFvGKXjeNzzJE_PQ",
-  "nombre": "CityTv · El Tiempo",
+  "nombre": "CityTv, de El Tiempo",
   "medio": "eltiempo",
   "pais": "Colombia",
   "region": "Colombia",
   "lang": "es",
-  "visto": "🔴 CityTv en vivo | Transmisión 24/7",
-  "horasAlAire": 233
+  "vid": "4goyIJW3Yb0"
  },
  {
   "canal": "UCnr6pbeXJmkNQJ9PSYle7QQ",
@@ -56,28 +51,34 @@
   "pais": "Colombia",
   "region": "Colombia",
   "lang": "es",
-  "visto": "🔴 EN VIVO: Noticias RCN Información de Colombia y el mundo",
-  "horasAlAire": 144
+  "vid": "27K7y7Ejw1o"
  },
  {
   "canal": "UC2Xq2PK-got3Rtz9ZJ32hLQ",
   "nombre": "Noticias Caracol",
   "medio": null,
-  "pais": "",
+  "pais": "Colombia",
   "region": "",
   "lang": "es",
-  "visto": "🔴 NOTICIAS CARACOL EN VIVO | Detalles de la posesión presidencial de Abelardo de la Espriella",
-  "horasAlAire": 132
+  "vid": "MYZi0THS3B0"
  },
  {
   "canal": "UCEJs1fTF3KszRJGxJY14VrA",
   "nombre": "NTN24",
   "medio": null,
-  "pais": "",
+  "pais": "Colombia",
   "region": "",
   "lang": "es",
-  "visto": "SEÑAL EN VIVO DE NTN24, EL CANAL DE LAS AMÉRICAS",
-  "horasAlAire": 50
+  "vid": "jwPDuxta-p0"
+ },
+ {
+  "canal": "UCyoGb3SMlTlB8CLGVH4c8Rw",
+  "nombre": "Euronews en español",
+  "medio": "euronews",
+  "pais": "Europa",
+  "region": "Europa",
+  "lang": "es",
+  "vid": "O9mOtdZ-nSk"
  },
  {
   "canal": "UCSPEjw8F2nQDtmUKPFNF7_A",
@@ -86,18 +87,7 @@
   "pais": "Japón",
   "region": "Asia",
   "lang": "en",
-  "visto": "LIVE: NHK WORLD-JAPAN News",
-  "horasAlAire": 38656
- },
- {
-  "canal": "UCyoGb3SMlTlB8CLGVH4c8Rw",
-  "nombre": "Euronews",
-  "medio": "euronews",
-  "pais": "Europa",
-  "region": "Europa",
-  "lang": "en",
-  "visto": "euronews en directo",
-  "horasAlAire": 32600
+  "vid": "IimtbuqYIE8"
  },
  {
   "canal": "UCNye-wNBqNL5ZzHSJj3l8Bg",
@@ -106,18 +96,16 @@
   "pais": "Catar",
   "region": "Medio Oriente",
   "lang": "en",
-  "visto": "🔴 Al Jazeera English | Live",
-  "horasAlAire": 29896
+  "vid": "gCNeDWCI0vo"
  },
  {
   "canal": "UCUMZ7gohGI9HcU9VNsr2FJQ",
   "nombre": "Bloomberg",
   "medio": "bloomberg",
-  "pais": "EE.UU.",
+  "pais": "Estados Unidos",
   "region": "Global",
   "lang": "en",
-  "visto": "Bloomberg Originals LIVE | News, Documentaries & More",
-  "horasAlAire": 21333
+  "vid": "OlUMDZchivQ"
  },
  {
   "canal": "UCknLrEdhRCp1aegoMqRaCZg",
@@ -126,8 +114,7 @@
   "pais": "Alemania",
   "region": "Europa",
   "lang": "en",
-  "visto": "DW News livestream | Headline news from around the world",
-  "horasAlAire": 11831
+  "vid": "LuKwFajn37U"
  },
  {
   "canal": "UCQfwfsi5VrQ8yKZ-UWmAEFg",
@@ -136,18 +123,16 @@
   "pais": "Francia",
   "region": "Europa",
   "lang": "en",
-  "visto": "FRANCE 24 English – LIVE – International Breaking News & Top stories - 24/7 stream",
-  "horasAlAire": 1710
+  "vid": "HvZt-nh9sGg"
  },
  {
   "canal": "UCupvZG-5ko_eiXAupbDfxWw",
   "nombre": "CNN",
   "medio": "cnn",
-  "pais": "EE.UU.",
+  "pais": "Estados Unidos",
   "region": "EE.UU.",
   "lang": "en",
-  "visto": "CNN Headlines: 24/7 Live News",
-  "horasAlAire": 1245
+  "vid": "GotlA1KKWoo"
  },
  {
   "canal": "UC7fWeaHhqgM4Ry-RMpM2YYw",
@@ -156,28 +141,25 @@
   "pais": "Turquía",
   "region": "Medio Oriente",
   "lang": "en",
-  "visto": "LIVE: Watch TRT World",
-  "horasAlAire": 1058
+  "vid": "inJSphFFhaw"
  },
  {
   "canal": "UCBi2mrWuNuyYy4gbM6fU18Q",
   "nombre": "ABC News",
   "medio": "abcnews",
-  "pais": "EE.UU.",
+  "pais": "Estados Unidos",
   "region": "EE.UU.",
   "lang": "en",
-  "visto": "LIVE: ABC News Live - Thursday, August 6 | ABC News",
-  "horasAlAire": 7
+  "vid": "KQhNZQ_Uag8"
  },
  {
   "canal": "UC25EuGAePOPvPrUA5cmu3dQ",
-  "nombre": "africanews",
+  "nombre": "Africanews",
   "medio": "africanews",
-  "pais": "Congo (Rep.)",
+  "pais": "República del Congo",
   "region": "África",
   "lang": "fr",
-  "visto": "Africanews français en direct - Info et actualités en continu",
-  "horasAlAire": 50095
+  "vid": "b6R9-7KZ8YM"
  },
  {
   "canal": "UCfiwzLy-8yKzIbsmZTzxDgw",
@@ -186,7 +168,6 @@
   "pais": "Catar",
   "region": "Medio Oriente",
   "lang": "ar",
-  "visto": "الجزيرة 2 | متابعات إخبارية وبرامج مختارة",
-  "horasAlAire": 2800
+  "vid": "FelGGahCbS8"
  }
 ]

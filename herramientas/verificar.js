@@ -1,13 +1,16 @@
 // Verificador de la app Prisma · Noticias (portátil: lee de la carpeta padre).
 // Uso:  node herramientas/verificar.js   (desde la carpeta Noticias, o desde donde sea)
-// Comprueba: catalogo.json válido, app.js compila y arranca (boot carga el catálogo),
-// y que el cascarón noticias.html enlaza bien estilos.css + app.js.
+// Comprueba que los datos sean válidos, que los cuatro scripts carguen juntos y arranquen,
+// que el cascarón y el modo sin internet los nombren a todos, y que no vuelva nada de lo que
+// ya falló una vez: cada caso de abajo con nombre propio salió mal de verdad.
 const fs=require('fs'), vm=require('vm'), path=require('path');
 const DIR=path.join(__dirname,'..');
 const rd=f=>fs.readFileSync(path.join(DIR,f),'utf8');
 let pass=0,fail=0; const ck=(n,c,x='')=>{ (c?pass++:fail++); console.log((c?'  ✅ ':'  ❌ ')+n+(x?'  '+x:'')); };
 
 const appSrcRaw=rd('app.js'), catJson=rd('catalogo.json'), shell=rd('noticias.html');
+// los scripts, en el orden en que los carga la página: comparten el ámbito, y un nombre repetido la rompe entera
+const SCRIPTS=[...shell.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1]);
 
 console.log('[1] catalogo.json válido');
 let CAT; try{ CAT=JSON.parse(catJson); }catch(e){ ck('parsea como JSON',false,e.message); }
@@ -16,20 +19,30 @@ if(CAT){ const ids=CAT.map(o=>o.id);
   ck('sin ids duplicados', ids.filter((x,i)=>ids.indexOf(x)!==i).length===0);
   ck('sesgo_num en [-3,3]', CAT.every(o=>typeof o.sesgo_num!=='number'||(o.sesgo_num>=-3&&o.sesgo_num<=3)));
   ck('todos con id+nombre', CAT.every(o=>o.id&&o.nombre));
+  const mal=f=>CAT.filter(f).map(o=>o.id).join(', ');
+  ck('todos los sitios con https', !mal(o=>!/^https:\/\//.test(o.sitio||'')), mal(o=>!/^https:\/\//.test(o.sitio||'')));
+  ck('todos dicen quién es el dueño, en 70 letras o menos', !mal(o=>!o.dueno||o.dueno.length>70), mal(o=>!o.dueno||o.dueno.length>70));
+  const paises=[...new Set(CAT.map(o=>o.pais))], llano=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  ck('ningún país escrito de dos formas', new Set(paises.map(llano)).size===paises.length && !paises.some(p=>/^(EE\.? ?UU|USA|UK|Inglaterra|Holanda|Qatar)/.test(p)), paises.length+' países');
+  const notas=/\bNOTA:|\bTODO\b(?! )|no encontré|no pude|s\.d\.|no verificad|sin verificar/;
+  ck('sin notas internas en las fichas', !mal(o=>['dueno','propietario','grupo','financ','interes'].some(k=>notas.test(o[k]||''))), mal(o=>['dueno','propietario','grupo','financ','interes'].some(k=>notas.test(o[k]||''))));
 }
 
-console.log('[2] app.js compila y arranca (boot carga el catálogo)');
+console.log('[2] los scripts cargan juntos y arrancan (boot carga el catálogo)');
 const appTest=appSrcRaw.replace('let CATALOGO = []','var CATALOGO = []').replace('let byId = {}, DOMAIN_IDX = {};','var byId = {}, DOMAIN_IDX = {};');
 const makeEl=()=>{let _t='';return{set innerHTML(v){_t=String(v).replace(/<[^>]*>/g,'');},get textContent(){return _t;},set textContent(v){_t=v;},style:{},classList:{add(){},remove(){},toggle(){},contains(){return false;}},appendChild(){},addEventListener(){},setAttribute(){},getAttribute(){return null;},querySelector(){return null;},querySelectorAll(){return [];}};};
 const doc={addEventListener(){},querySelector(){return null;},querySelectorAll(){return [];},getElementById(){return null;},createElement:()=>makeEl(),head:{appendChild(){}},body:{appendChild(){}},documentElement:{style:{}}};
 let MOCK=async()=>({ok:false});
-const ctx={fetch:(...a)=>MOCK(...a),AbortController,setTimeout,clearTimeout,setInterval,clearInterval,Promise,Date,Math,JSON,Set,Map,Array,Object,String,Number,Boolean,RegExp,URL,isNaN,parseInt,parseFloat,encodeURIComponent,decodeURIComponent,console,
+const ctx={fetch:(...a)=>MOCK(...a),AbortController,setTimeout,clearTimeout,setInterval:()=>0,clearInterval,Promise,TextDecoder,Uint8Array,Float64Array,Intl,WeakMap,Date,Math,JSON,Set,Map,Array,Object,String,Number,Boolean,RegExp,URL,isNaN,parseInt,parseFloat,encodeURIComponent,decodeURIComponent,console,
   document:doc,navigator:{onLine:true,userAgent:'node',language:'es',serviceWorker:{register(){return Promise.resolve();}}},
   location:{href:'https://x/noticias.html',origin:'https://x',reload(){}},localStorage:{getItem:()=>null,setItem(){},removeItem(){}},
-  DOMParser:function(){this.parseFromString=()=>({getElementsByTagName:()=>[]});},speechSynthesis:{getVoices:()=>[],addEventListener(){},removeEventListener(){},cancel(){},speak(){}},matchMedia:()=>({matches:false,addEventListener(){}}),caches:undefined};
+  DOMParser:function(){this.parseFromString=()=>({getElementsByTagName:()=>[]});},speechSynthesis:{getVoices:()=>[],addEventListener(){},removeEventListener(){},cancel(){},speak(){}},matchMedia:()=>({matches:false,addEventListener(){}}),caches:undefined,
+  history:{state:null,pushState(){},replaceState(){},back(){}},addEventListener(){},scrollTo(){},scrollY:0,requestAnimationFrame:()=>0,cancelAnimationFrame(){},ResizeObserver:function(){this.observe=()=>{};}};
 ctx.window=ctx;ctx.self=ctx;ctx.globalThis=ctx;vm.createContext(ctx);
-let ok=true; try{ new vm.Script(appTest,{filename:'app.js'}).runInContext(ctx); }catch(e){ ok=false; ck('app.js compila y corre top-level',false,e.message); }
-if(ok){ ck('app.js compila y corre top-level',true);
+ck('la página carga los cuatro scripts en su orden', SCRIPTS.join(' ')==='historias.js portada.js mapa.js app.js', SCRIPTS.join(' '));
+let ok=true; for(const f of SCRIPTS){ try{ new vm.Script(f==='app.js'?appTest:rd(f),{filename:f}).runInContext(ctx); }catch(e){ ok=false; ck(f+' compila y corre',false,e.message); break; } }
+const E=x=>vm.runInContext(x,ctx);          // lo que un script declara con const no cuelga del objeto global: se pide por su nombre
+if(ok){ ck('los cuatro compilan y corren en el mismo ámbito',true);
   ctx.init=()=>{ctx.__init=true;};
   (async()=>{
     MOCK=async(u)=>String(u).includes('catalogo.json')?{ok:true,json:async()=>JSON.parse(catJson)}:{ok:false};
@@ -42,9 +55,24 @@ if(ok){ ck('app.js compila y corre top-level',true);
 
     console.log('[3] cascarón noticias.html');
     ck('enlaza estilos.css', shell.includes('href="estilos.css"'));
-    ck('carga app.js', shell.includes('<script src="app.js"></script>'));
     ck('sin <style> ni catálogo embebidos', !shell.includes('<style>') && !shell.includes('__CATALOGO__'));
     ck('registra el SW', appSrcRaw.includes("navigator.serviceWorker.register('sw-prisma.js')"));
+    {
+      // si el modo sin internet olvida uno de estos archivos, la app no abre sin señal
+      const sw=rd('sw-prisma.js'), guarda=(sw.match(/const SHELL=\[([\s\S]*?)\]/)||['',''])[1];
+      const locales=[...new Set([...SCRIPTS,...[...shell.matchAll(/(?:href|src)="([^":#?]+\.(?:css|html|webmanifest|png|json))"/g)].map(m=>m[1]),
+        ...[...(appSrcRaw+rd('mapa.js')+rd('portada.js')).matchAll(/fetch\('([^':]+\.json)'/g)].map(m=>m[1])])];
+      const faltan=locales.filter(f=>!guarda.includes("'./"+f+"'"));
+      ck('el modo sin internet guarda todo lo que la página pide de aquí', locales.length>8&&!faltan.length, faltan.join(', ')||locales.length+' archivos');
+      ck('y todo lo que guarda existe', (guarda.match(/'\.\/[^']+'/g)||[]).every(f=>fs.existsSync(path.join(DIR,f.slice(3,-1)))));
+      const ids=[...shell.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
+      ck('ningún id repetido en la página', new Set(ids).size===ids.length, ids.filter((x,i)=>ids.indexOf(x)!==i).join(', '));
+      const pedidos=[...new Set([...(appSrcRaw+rd('portada.js')+rd('mapa.js')).matchAll(/\$\('#([\w-]+)'\)/g)].map(m=>m[1]))];
+      const armados=appSrcRaw+rd('portada.js')+rd('mapa.js'), sueltos=pedidos.filter(x=>!ids.includes(x)&&!armados.includes('id="'+x+'"')&&!armados.includes(".id='"+x+"'"));
+      ck('todo lo que el código busca por su id está en la página', !sueltos.length, sueltos.join(', ')||pedidos.length+' ids');
+      const dibujos=[...new Set([...(armados+shell).matchAll(/ico\('([\w-]+)'\)|href="#i-([\w-]+)"/g)].map(m=>m[1]||m[2]))], sin=dibujos.filter(x=>!shell.includes('id="i-'+x+'"'));
+      ck('todos los dibujos de los botones existen', dibujos.length>5&&!sin.length, sin.join(', ')||dibujos.length+' dibujos');
+    }
 
     console.log('[4] En vivo (televisión)');
     let LIVE=null; try{ LIVE=JSON.parse(rd('envivo.json')); }catch(e){ ck('envivo.json parsea', false, e.message); }
@@ -60,7 +88,9 @@ if(ok){ ck('app.js compila y corre top-level',true);
       ck('la pestaña existe en el cascarón', shell.includes('data-v="envivo"') && shell.includes('id="v-envivo"'));
       ck('la pestaña está cableada en app.js', appSrcRaw.includes("v==='envivo'") && appSrcRaw.includes('function buildEnVivo'));
       ck('se abre por canal, no por video fijo', appSrcRaw.includes('embed/live_stream?channel='));
-      ck('el SW guarda envivo.json', rd('sw-prisma.js').includes('envivo.json'));
+      ck('todos con la carátula de su transmisión', LIVE.every(c=>/^[\w-]{11}$/.test(c.vid||'')), LIVE.filter(c=>!c.vid).map(c=>c.nombre).join(', '));
+      // «293 días al aire» se midió en agosto, quedó escrito y en diciembre era mentira
+      ck('sin números que caducan', !LIVE.some(c=>Object.keys(c).some(k=>/dias|desde|horas|estable/i.test(k))));
     }
 
     console.log('[5] Cortacircuito de puentes');
@@ -138,6 +168,90 @@ if(ok){ ck('app.js compila y corre top-level',true);
       ck('el flujo de GitHub existe y corre con reloj', /cron:/.test(wf) && wf.includes('robot-titulares.js'));
       ck('el flujo publica en la rama datos, no en main', /push[^\n]*--force[^\n]* datos/.test(wf) && !/push[^\n]* main/.test(wf));
       ck('la privacidad cuenta lo del robot', rd('privacidad.html').includes('robot de Prisma'));
+    }
+
+    console.log('[7] Qué es un titular y de qué lado se cuenta');
+    {
+      const H=E('HISTORIAS'), T=H.titularLimpio, m=(id)=>CAT.find(o=>o.id===id), rtve=m('rtve'), pilon=CAT.find(o=>/pil[oó]n/i.test(o.nombre));
+      const no=(t,o,q)=>ck('no es un titular: '+q, T(t,o)==='', T(t,o));
+      no('Search',null,'la palabra «Search» de un buscador');
+      no('Search results: tarifas',null,'los resultados de un buscador');
+      no('Artículos etiquetados con cuota de autónomos',null,'la página de una etiqueta');
+      no('Chequeos: Inchequeable (página 3)',null,'la página 3 de un archivo');
+      no('- '+(pilon||{nombre:'El Pilón'}).nombre,pilon,'solo el nombre del medio');
+      no('Gustavo Ossa García',m('eltiempo'),'la página de un autor');
+      no('\u53f0\u5317\u5916\u9001\u8336 \u52a0\u8cf4 \u5b89\u5168\u53ef\u9760 \u670d\u52d9',rtve,'un aviso en chino colgado de un medio español');
+      no('Las pel\ufffdculas que llegan este viernes a los cines',rtve,'letras perdidas (\ufffd)');
+      ck('sí lo es: «Es falso que el agua con limón cure el dengue»', T('Es falso que el agua con limón cure el dengue',null)!=='');
+      ck('sí lo es: «Hallan miles de archivos de la dictadura»', T('Hallan miles de archivos de la dictadura',m('eltiempo'))!=='');
+      ck('quita la firma del medio', T('Sube el dólar y baja el café | El Tiempo',m('eltiempo'))==='Sube el dólar y baja el café');
+      ck('arregla letras leídas dos veces («DurÃ¡n»)', H.letras('Diomedes DurÃ¡n')==='Diomedes Durán' && H.letras('Bogotá, año nuevo')==='Bogotá, año nuevo');
+      ck('conoce el idioma aunque el catálogo diga otro', H.idioma('Russia says it will respond to the attack on its oil ports','es')==='en' && H.idioma('Los mineros de Marmato piden que los escuchen','es')==='es' && H.idioma('Haaretz: Israeli army enters the village','he')==='en');
+      const ya=Date.now(), a=(t,o,i)=>({title:t,outlet:o,link:'https://x.test/'+i,ts:ya-i*6e4});
+      const ruido='Sube el precio del café en Manizales|Obras en la vía a Quibdó avanzan lentamente|Nuevo museo abre sus puertas en Lisboa|Tenista japonesa gana torneo juvenil|Concierto benéfico reúne a miles en Cali|Startup lanza buscador para abogados|Volcán islandés vuelve a despertar|Receta de buñuelos sin gluten'.split('|');
+      const feed=[a('Terremoto de magnitud 7 sacude Chile y activa alerta de tsunami','eltiempo',1),a('Magnitude 7 earthquake hits Chile, tsunami alert issued','bbc',2),a('Un terremoto de magnitud 7 golpea a Chile: hay alerta de tsunami','elpais',3),...ruido.map((t,i)=>a(t,CAT[i+20].id,i+4))];
+      const g=H.agrupar(feed,ya);
+      ck('junta el mismo hecho contado en dos idiomas', g.length===1&&g[0].items.length===3, 'historias='+g.length+(g[0]?', titulares='+g[0].items.length:''));
+      ck('el mismo medio dos veces no es una historia', H.agrupar([a('Terremoto de magnitud 7 sacude Chile','eltiempo',1),a('Terremoto de magnitud 7 sacude Chile esta noche','eltiempo',2),...ruido.map((t,i)=>a(t,CAT[i+20].id,i+4))],ya).length===0);
+      // cuatro temblores de cuatro países salieron en la portada como una sola historia de ocho medios
+      const relleno=Array.from({length:600},(_,i)=>a(`Asunto${i} llega a zona${i} con tema${i} y cosa${i}`,CAT[i%200].id,i+20)), MED=['eltiempo','elpais','elmundo','bbc'];
+      const junta=t=>H.agrupar(t.split('|').map((x,i)=>a(x,MED[i],i)).concat(relleno),ya).map(g=>g.items.length).join('+')||'0';
+      const tem=junta('Temblor en Perú hoy: epicentro y magnitud del último sismo de este viernes|Temblor en Colombia hoy: conozca el epicentro, la magnitud y más detalles|Temblor en Chile hoy, viernes: reporte de magnitud y epicentro del sismo|Un terremoto de magnitud 5,5 sacude Indonesia y su epicentro fue en el mar');
+      ck('temblores de países distintos no son una historia', tem==='0', tem);
+      const inc=junta('Incendio forestal en Sopó está controlado, pero se mantiene alerta por altas temperaturas|Bucaramanga pasó a alerta roja por incendios forestales|Decretan alerta roja en Renca por incendio forestal cercano a sectores poblados|Balance por incendios forestales en Sopó: uno detrás de unas cabañas');
+      ck('ni incendios de lugares distintos; los de Sopó sí', inc==='2', inc);
+      const chi=junta('China amenaza con represalias si EE.UU. promulga una ley de control de exportaciones|Advierte China represalias a EE.UU. por control de exportaciones|Trump to sign bill tightening chip export controls|China vows to retaliate against US chip export controls');
+      ck('y la misma noticia con nombres distintos sigue junta', chi==='4', chi);
+      const x=ctx.repartir([1,1,1,40,40,99],2,1,83);
+      ck('las rayas no se montan, no se salen y no cambian de orden', x.every((v,i)=>v>=1-1e-9&&v<=83+1e-9&&(!i||v-x[i-1]>=2-1e-9)), x.map(v=>v.toFixed(1)).join(' '));
+      const izq=CAT.filter(o=>ctx.storyBucket(o)==='izq'&&o.pais==='Colombia').slice(0,4), der=CAT.filter(o=>ctx.storyBucket(o)==='der'&&o.pais==='Colombia');
+      const P=E('PORTADA'), h={ids:izq.concat(CAT.filter(o=>ctx.storyBucket(o)==='centro'&&o.pais==='Colombia').slice(0,2)).map(o=>o.id),lados:new Set(['izq','centro']),paises:new Set(['Colombia'])};
+      P.con=new Set(h.ids); ck('no acusa a un lado que no miró', ctx.loQueFalta(h).length===0);
+      P.con=new Set(h.ids.concat(der.slice(0,3).map(o=>o.id))); ck('sí dice que falta, cuando miró a tres de ese lado', ctx.loQueFalta(h).map(f=>f.lado).join()==='der');
+    }
+
+    console.log('[8] De dónde sale el lado de cada medio');
+    {
+      const af=CAT.filter(o=>ctx.clasificadoPor(o).length).length, nu=CAT.length-af, quien=id=>{ const o=CAT.find(x=>x.id===id); return o?ctx.clasificadoPor(o).join('+'):'?'; };
+      ck('reparte los medios entre evaluados afuera y estimados aquí', af>80&&nu>80, af+' y '+nu);
+      ck('The Australian: lo evalúa MBFC, aunque AllSides no', /Media Bias/.test(quien('theaustralian'))&&!/AllSides/.test(quien('theaustralian')), quien('theaustralian'));
+      // el README y la ficha de la tienda escriben el número: tiene que ser el de hoy
+      for(const f of ['README.md','FICHA-GOOGLE-PLAY.md']) ck(f+' dice esos mismos números', rd(f).includes('A '+af+' ') && rd(f).includes('otros '+nu));
+      ck('ningún texto dice que a todos los clasifican de afuera', !/no son un juicio de prisma|clasificaciones de sesgo son de terceros/i.test(shell+rd('README.md')+rd('FICHA-GOOGLE-PLAY.md')+rd('privacidad.html')));
+      const de=f=>E('desdeCuando')({fundado:f});
+      ck('la ficha no pone un año que no hay («desde sin dato»)', de('sin dato')==='' && de('1960-06-15')===', desde 1960' && de('c. 2006')===', desde cerca de 2006');
+    }
+
+    console.log('[9] El mapa');
+    {
+      const mundo=JSON.parse(rd('mundo.json')); MOCK=async(u)=>String(u).includes('mundo.json')?{ok:true,json:async()=>JSON.parse(rd('mundo.json'))}:{ok:false};
+      await ctx.cargarMapa();
+      const L=(t,id)=>ctx.lugaresDe({title:t,outlet:id||'elpais'});
+      ck('trae los países y los departamentos', mundo.paises.length>170&&mundo.deptos.length===33, mundo.paises.length+' y '+mundo.deptos.length);
+      ck('«el clima» no es Lima y «la calidad» no es Cali', L('El clima mejora la calidad del aire').length===0, L('El clima mejora la calidad del aire').join());
+      ck('el lugar sale del titular, no del medio', L('Gaza amanece sin luz').join()!=='ESP' && L('Gaza amanece sin luz').length===1, L('Gaza amanece sin luz').join());
+      ck('«us» no es Estados Unidos y «US» sí', !L('They told us to wait','bbc').includes('USA') && L('US sends aid','bbc').includes('USA'));
+      ck('«Valle del Cauca» no es el Cauca', L('Lluvias en el Valle del Cauca','eltiempo').filter(c=>c!=='COL').length===1, L('Lluvias en el Valle del Cauca','eltiempo').join());
+    }
+
+    console.log('[10] Archivo, eventos y textos');
+    {
+      const e=ctx.emisionDe('Despierta America! : KDTV : October 12, 2010 7:00am-10:00am PDT')||{};
+      ck('la televisión de antes: programa, canal y día', e.programa==='Despierta America!'&&e.canal==='Univision'&&/2010/.test(e.cuando||''), [e.programa,e.canal,e.cuando].join(' / '));
+      const EV=E('EVENTOS'), malos=EV.filter(x=>isNaN(ctx.finDe(x))||ctx.finDe(x)<Date.parse(x.iso));
+      ck('todos los eventos con fecha que se entiende', EV.length>0&&!malos.length, malos.map(x=>x.nombre).join(', ')||EV.length+' eventos');
+      const vivos=EV.filter(x=>ctx.finDe(x)>Date.now()).length;
+      ck('quedan eventos por venir', vivos>=3, vivos+(vivos<6?': toca buscar más':''));
+      const docs=E('FEATURED_DOCS'); ck('documentales sin repetir', docs.length>=10&&new Set(docs.map(d=>d.id)).size===docs.length, docs.length+' documentales');
+      // el robot se pide cada 20 minutos y GitHub lo corre cada 7 horas: ningún texto puede prometer minutos
+      const visible=(shell+rd('privacidad.html')+rd('FICHA-GOOGLE-PLAY.md')).replace(/<!--[\s\S]*?-->/g,'');
+      ck('ningún texto promete titulares cada tantos minutos', !/cada \d+ minutos/i.test(visible));
+      const priv=rd('privacidad.html'), HOSTS={'archive.org':'Internet Archive','ytimg.com':'YouTube','youtube':'YouTube','googleapis.com':'Google','gstatic.com':'Google','anthropic.com':'Anthropic','allorigins':'AllOrigins','raw.githubusercontent':'GitHub','news.google':'Google Noticias','corsproxy':'corsproxy.io','cors.eu.org':'cors.eu.org','rss2json':'rss2json','mymemory':'MyMemory','gdeltproject':'GDELT','codetabs':'CodeTabs','radio-browser':'radio-browser'};
+      const olvidados=Object.entries(HOSTS).filter(([h,n])=>(appSrcRaw+rd('portada.js')+rd('mapa.js')+shell).includes(h)&&!priv.includes(n)).map(x=>x[0]);
+      ck('la privacidad nombra a todos los que reciben algo', !olvidados.length, olvidados.join(', ')||Object.keys(HOSTS).length+' destinos');
+      ck('la privacidad no usa clases de la app que la deforman', !/class="[^"]*\bdocs?\b/.test(priv));
+      const larga=(rd('FICHA-GOOGLE-PLAY.md').split('## 3.')[1]||'').match(/```\r?\n([\s\S]*?)\r?\n```/);
+      ck('la descripción de la tienda cabe en 4.000 letras', !!larga&&larga[1].length<=4000, larga?larga[1].length+' letras':'no la encontré');
     }
 
     console.log('\n================ '+pass+' OK · '+fail+' FALLOS ================');

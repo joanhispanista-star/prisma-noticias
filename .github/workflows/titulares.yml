@@ -1,12 +1,12 @@
 # El robot de titulares de Prisma.
 #
-# Cada 20 minutos les pregunta a los medios del catálogo por su RSS y publica UN
-# archivo, titulares.json, en la rama `datos`. La app lo lee desde
+# Les pregunta a los medios del catálogo por su RSS y publica UN archivo,
+# titulares.json, en la rama `datos`. La app lo lee desde
 # raw.githubusercontent.com (que sí da permiso CORS) y deja de depender de
 # puentes públicos ajenos, que se murieron tres veces.
 #
 # Por qué una rama aparte y no `main`:
-#   - `main` es el código y su historia; 72 commits diarios de datos la enterrarían.
+#   - `main` es el código y su historia; varios commits de datos al día la enterrarían.
 #   - Cada vuelta REEMPLAZA la rama `datos` por un único commit (por eso el
 #     push --force): ahí no hay historia que cuidar, es un archivo generado, y
 #     así el repositorio no engorda con miles de copias viejas.
@@ -16,13 +16,16 @@ name: Robot de titulares
 on:
   schedule:
     # fuera de las horas en punto, que es cuando la cola de GitHub va más cargada.
-    # Ojo: GitHub corre los cron "cuando puede"; un retraso de 5 a 30 minutos es normal.
+    # Se le pide cada 20 minutos y GitHub lo corre cuando puede, que es mucho menos: en
+    # 100 vueltas medidas el 25-dic-2026, una cada 7 horas de mediana y la peor a las 26.
+    # Por eso la app no promete minutos en ningún texto.
     - cron: '7,27,47 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
     paths:
       - 'herramientas/robot-titulares.js'
+      - 'historias.js'          # de ahí saca qué es un titular y qué no
       - '.github/workflows/titulares.yml'
       - 'catalogo.json'
 

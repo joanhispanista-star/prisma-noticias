@@ -46,54 +46,54 @@ Las noticias del mundo sin filtros ocultos: 221 medios y el sesgo de cada uno.
 ```
 Las noticias del mundo, y algo que casi ninguna app te da: saber quién te las está contando.
 
-Prisma reúne 221 medios de los cinco continentes en un solo lugar. Junto a cada titular ves el medio que lo publica, de qué país es, quién es su dueño y hacia dónde se inclina — izquierda, centro, derecha o medio estatal. No para decirte qué pensar, sino para que decidas con la información completa.
+Prisma reúne 221 medios de todo el mundo. En cada historia ves cuántos la cuentan, de qué país son, quién es su dueño y de qué lado están: izquierda, centro, derecha o medio estatal. No para decirte qué pensar, sino para que decidas con la información completa.
 
 QUÉ ENCUENTRAS DENTRO
 
-📰 Portada
-Titulares de todo el mundo, filtrables por tema, región y posición política. Buscador y traducción con un toque.
+Portada
+Las historias que más medios están contando. El tamaño del titular sale de cuántos son: aquí nadie las escoge. Abre una y mira qué titula cada lado. Si a un lado le falta, Prisma te lo dice.
 
-🔴 Historias con puntos ciegos
-Cuando una noticia la cubre un solo lado del espectro, Prisma te lo dice: "ningún medio de derecha está cubriendo esto". Es de las cosas más reveladoras de la app.
+Mapa
+De qué país habla cada titular.
 
-📡 Canal
-Un noticiero continuo que se lee solo, en voz alta. Elige las historias contando cuántos medios independientes las cubren — sin que ninguna persona intervenga — y te enseña las cifras en pantalla. No redacta las noticias: cita los titulares tal cual, con el medio y su sesgo al lado.
+Comparar
+Escribe un tema y mira cómo lo cuenta la izquierda, el centro y la derecha.
 
-📺 En vivo
-Televisión de noticias 24 horas: CNN en Español, RTVE Canal 24H, DW, France 24, Al Jazeera, Noticias RCN, CityTv, NTN24 y más. Cada canal con el sesgo del medio que emite.
+Canal
+Un reportero automático que lee en voz alta las historias del momento. No redacta las noticias: cita los titulares tal cual y dice de quién es cada uno.
 
-🗺️ Mundo
-Un mapa donde ves dónde está pasando cada noticia.
+En vivo
+Televisión de noticias de varios países, con el lado del medio que emite cada canal.
 
-🎬 Video y ⚡ Shorts
-Lo último de los canales de noticias, en video.
+Video, Shorts y Radio
+Lo último de los canales de noticias, y emisoras en directo para oír mientras lees.
 
-📻 Radio
-Emisoras de noticias en directo de todo el mundo.
+Medios
+El directorio de los 221: su lado, su dueño, su historia y su credibilidad.
 
-🧭 Canales
-El directorio de los 221 medios: su historia, su medidor de sesgo, quién los financia y su credibilidad. Con fuentes citadas.
+Comunidad
+Lo que se publica de tu municipio, los últimos desmentidos de verificadores profesionales y un espacio para redactar tus propios reportes.
 
-🕰️ Archivo
-Hemeroteca de televisión real, documentales del Internet Archive y las portadas de periódicos de cualquier día del pasado.
+Archivo
+Documentales, televisión desde 2009 y las portadas de otros días, gracias a Internet Archive.
 
-📍 Comunidad
-Noticias de tu municipio —hasta los pueblos pequeños—, los últimos desmentidos de verificadores profesionales, y un espacio para reportar lo que ves en tu barrio.
+DE DÓNDE SALE EL LADO DE CADA MEDIO
 
-DE DÓNDE SALE EL SESGO
-
-Las clasificaciones de izquierda–derecha y de credibilidad vienen de terceros independientes: AllSides, Media Bias/Fact Check y Ad Fontes Media. No son un juicio de Prisma, y se citan siempre. Los medios estatales van marcados como tales, indicando qué gobierno los financia.
+A 119 medios los evalúan clasificadores independientes: AllSides, Media Bias/Fact Check o Ad Fontes Media. A los otros 102, casi todos de Colombia y América Latina, no los mira ninguno, y su lado lo estimó Prisma. La ficha de cada medio te dice cuál es el caso. Es orientativo, no una sentencia.
 
 TUS DATOS SON TUYOS
 
-Prisma no te pide cuenta, ni correo, ni teléfono. No lleva publicidad. No lleva medidores de audiencia. No hay un servidor guardando lo que lees, porque Prisma no tiene servidor: todo lo que eliges se queda en tu teléfono. Y el botón "Borrar mis datos" borra de verdad todo, sin dejar copia en ninguna parte.
+Prisma no te pide cuenta, ni correo, ni teléfono. No lleva publicidad ni medidores de audiencia. Lo que escoges y lo que guardas se queda en tu aparato, y el botón «Borrar todo» lo borra. Lo que buscas y lo que traduces sí sale, porque alguien tiene que contestarlo: la página de privacidad dice quién.
 
-Funciona sin internet una vez abierta.
-
-Prisma es parte de la familia Joan te presta.
+Una vez abierta, la app abre también sin internet, con los últimos titulares que leyó.
 ```
 
-*(≈2.100 caracteres — cabe de sobra en los 4.000)*
+*(2.147 caracteres ✅)*
+
+> **Qué cambió el 25-dic-2026.** El texto anterior decía que el lado de los 221 medios
+> venía de clasificadores independientes. Es cierto para 119; a los otros 102 los estimó
+> Prisma. Google retira apps por afirmaciones falsas en la ficha, así que se corrigió
+> aquí, en la app y en el README.
 
 ---
 
@@ -111,7 +111,7 @@ privacidad. Aquí están, ya resueltas:
 | ¿Recopila información personal? | No |
 | ¿Recopila mensajes, fotos, contactos, archivos? | No |
 | ¿Identificadores de dispositivo o publicidad? | No |
-| ¿Historial de actividad en la app? | No sale del aparato |
+| ¿Historial de actividad en la app? | No. Las búsquedas y lo que se traduce van directo al servicio que las contesta, sin nada que identifique a la persona; Prisma no las recibe |
 
 > **Por qué se responde "No recopila":** Google define *recopilar* como enviar datos
 > fuera del dispositivo. Prisma guarda cosas **en** el teléfono (preferencias,
@@ -153,10 +153,10 @@ node herramientas/comprobar-graficos.js
 **Las capturas mejores son las tuyas**, tomadas en tu propio teléfono: se ven
 reales y Google las prefiere. Las cuatro que más venden:
 
-1. **Portada** con titulares y las etiquetas de sesgo visibles
-2. **Historias con puntos ciegos** — es lo que nadie más tiene
-3. **📡 Canal** al aire, con el panel de "por qué suena esta historia"
-4. **📺 En vivo** con la parrilla de canales y sus sesgos
+1. **Portada**, con dos o tres historias y sus rayas de colores
+2. **Una historia abierta**: el titular grande, el espectro y qué titula cada lado. Es lo que nadie más tiene
+3. **Mapa**
+4. **En vivo**, con el muro de canales
 
 En Android: botón de encendido + bajar volumen a la vez.
 

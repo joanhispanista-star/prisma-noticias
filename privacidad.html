@@ -2,122 +2,131 @@
 <html lang="es-CO">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Privacidad · Prisma · Noticias del mundo</title>
-<meta name="description" content="Qué guarda Prisma, dónde lo guarda y a quién le pide las noticias. En cristiano.">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Privacidad en Prisma</title>
+<meta name="description" content="Qué guarda Prisma en tu aparato, qué sale de él y hacia dónde.">
 <meta name="theme-color" content="#17181c">
+<link rel="icon" type="image/png" href="icono-512.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap"></noscript>
 <link rel="stylesheet" href="estilos.css">
 <style>
-  .doc{max-width:760px;margin:0 auto;padding:28px 18px 70px}
-  .doc h1{font-size:28px;font-weight:900;line-height:1.15;margin-bottom:6px}
-  .doc .fecha{font-size:12px;color:var(--gris-claro);font-weight:700;margin-bottom:22px}
-  .doc h2{font-size:17px;font-weight:900;margin:26px 0 9px}
-  .doc p,.doc li{font-size:14px;line-height:1.65;color:var(--negro)}
-  .doc p{margin-bottom:11px}
-  .doc ul{margin:0 0 12px 20px}
-  .doc li{margin-bottom:6px}
-  .doc .clave{background:#fff;border:1px solid var(--linea);border-left:3px solid var(--oro);border-radius:12px;padding:14px 16px;margin:16px 0}
-  .doc a{color:var(--negro);font-weight:700}
-  .doc table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13px}
-  .doc th,.doc td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--linea);vertical-align:top}
-  .doc th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--gris-claro)}
+  .pr{max-width:1180px;margin:0 auto;padding:0 24px}
+  .pr-arriba{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:18px;padding-bottom:18px}
+  .pr-arriba .marca{position:static;height:auto;padding:0;border:0;text-decoration:none}
+  .pr-arriba b{font-size:23px;font-weight:760;font-stretch:84%;letter-spacing:-.01em}
+  .pr-n{background:var(--negro);color:#fff;padding:clamp(34px,6vw,72px) 0}
+  .pr-n h1{font-size:clamp(34px,5.4vw,62px);font-weight:720;font-stretch:80%;line-height:1.04;letter-spacing:-.014em;max-width:18ch}
+  .pr-n p{margin-top:18px;max-width:64ch;font-size:clamp(16px,1.5vw,18px);line-height:1.55;color:#c9ccd3}
+  .pr section{display:grid;gap:8px 56px;padding:32px 0;border-top:1px solid var(--linea)}
+  .pr section:first-of-type{border:0}
+  .pr h2{font-size:22px} .pr h3{font-size:16px;margin:24px 0 2px} .pr h3:first-child{margin-top:0}
+  .pr section p{max-width:70ch;color:var(--gris)} .pr section p+p{margin-top:12px}
+  .pr dl{margin:14px 0} .pr dl:first-child{margin-top:0}
+  .pr dl>div{display:grid;gap:2px 28px;padding:11px 0;border-bottom:1px solid var(--linea)} .pr dl>div:last-child{border:0}
+  .pr dt{font-weight:620} .pr dd{color:var(--gris);max-width:62ch}
+  .pr dl:first-child>div:first-child,.pr li:first-child{padding-top:2px}
+  .pr ul{list-style:none;max-width:70ch;color:var(--gris)} .pr li{padding:7px 0}
+  .pr a{font-weight:560} .pr-arriba a:last-child{font-size:14.5px}
+  .pr-pie{border:0;margin-top:0;padding-top:4px;padding-bottom:56px;font-size:13px;color:var(--gris-claro)}
+  @media (min-width:760px){ .pr dl>div{grid-template-columns:230px minmax(0,1fr)} }
+  @media (min-width:1024px){ .pr section{grid-template-columns:270px minmax(0,1fr);padding:44px 0} }
 </style>
 </head>
 <body>
-<div class="doc">
 
-<h1>Privacidad en Prisma</h1>
-<div class="fecha">Última actualización: 14 de noviembre de 2026</div>
+<header class="pr pr-arriba">
+  <a class="marca" href="noticias.html">
+    <svg class="marca-i" viewBox="0 0 512 512" aria-hidden="true"><rect class="marca-f" width="512" height="512" rx="104"/>
+      <path fill="#2b5fd0" d="M113 379V202a38 38 0 0 1 38-38h1a38 38 0 0 1 38 38v177z"/><path fill="#8f949c" d="M218 379V110a38 38 0 0 1 38-38h1a38 38 0 0 1 38 38v269z"/><path fill="#d23b28" d="M323 379V202a38 38 0 0 1 38-38h1a38 38 0 0 1 38 38v177z"/><circle fill="#d9a83e" cx="256.500" cy="41" r="26"/></svg>
+    <b>Prisma</b></a>
+  <a href="noticias.html">Volver a las noticias</a>
+</header>
 
-<div class="clave">
-  <b>Lo esencial, en una frase:</b> Prisma no tiene servidor propio, no te pide cuenta
-  ni correo, no lleva publicidad ni medidores de audiencia, y todo lo que eliges
-  se queda guardado <b>en tu aparato</b>. Nunca viaja a ninguna parte.
-</div>
+<div class="pr-n"><div class="pr">
+  <h1>Prisma no sabe quién eres</h1>
+  <p>No tiene cuentas, ni servidor propio, ni publicidad, ni medidores de audiencia. Lo que escoges se guarda en tu aparato. Lo que sí sale de él es lo que buscas y lo que traduces, porque alguien tiene que contestarlo. Aquí dice quién.</p>
+</div></div>
 
-<h2>Quién responde</h2>
-<p>Prisma es una aplicación personal desarrollada por Joan (Colombia). Para cualquier
-duda o petición sobre tus datos: <a href="mailto:joan.hispanista@gmail.com">joan.hispanista@gmail.com</a>.</p>
+<main class="pr">
 
-<h2>Qué guarda Prisma, y dónde</h2>
-<p>Todo lo que ves abajo se guarda con el almacenamiento local del navegador, en tu
-propio teléfono o computador. <b>No existe ninguna base de datos donde se copie
-esto</b>, porque Prisma no tiene servidor.</p>
-<table>
-  <tr><th>Qué</th><th>Para qué</th></tr>
-  <tr><td>Tus preferencias (idioma, filtros, medios apagados)</td><td>Que la app se abra como la dejaste</td></tr>
-  <tr><td>Las noticias que guardas con la estrella</td><td>Poder leerlas después</td></tr>
-  <tr><td>Los municipios que escribes en Comunidad</td><td>Ofrecerte tus lugares de siempre</td></tr>
-  <tr><td>Los reportes ciudadanos que redactas</td><td>Quedan solo en tu aparato; no se envían a nadie</td></tr>
-  <tr><td>Copia temporal de los titulares leídos</td><td>Que la app abra sin internet y no repita descargas</td></tr>
-  <tr><td>Tu clave de IA, si decides poner una</td><td>Usar el resumen automático. Ver más abajo</td></tr>
-</table>
-<p><b>Cómo borrarlo todo:</b> en <b>Ajustes → Borrar mis datos</b>, o desinstalando la app.
-Se va todo, de inmediato y sin dejar copia, porque no hay copia en otro lado.</p>
+<section>
+  <h2>Qué se guarda en tu aparato</h2>
+  <div>
+    <dl>
+      <div><dt>Tus preferencias</dt><dd>Idioma, filtros y medios apagados, para abrir como la dejaste.</dd></div>
+      <div><dt>Las noticias que guardas</dt><dd>Para leerlas después.</dd></div>
+      <div><dt>Tus municipios</dt><dd>Los que escribes en Comunidad, para no tener que repetirlos.</dd></div>
+      <div><dt>Tus reportes</dt><dd>Solo salen de aquí si tú los compartes o le pides a la IA que los revise.</dd></div>
+      <div><dt>Una copia de los titulares</dt><dd>Para que la app abra sin internet.</dd></div>
+      <div><dt>Tu clave de IA</dt><dd>Solo si decides poner una.</dd></div>
+    </dl>
+    <p>Para borrarlo, entra a Ajustes y toca «Borrar todo». Se va de una vez y no queda copia, porque Prisma no la tiene en otro lado. Si exportaste un respaldo, ese archivo es tuyo y lo borras tú.</p>
+  </div>
+</section>
 
-<h2>A quién le pide Prisma las noticias</h2>
-<p>Prisma no aloja noticias: las lee de sus fuentes en el momento. Para eso tu
-navegador contacta con terceros, y <b>esos terceros ven tu dirección IP</b>, como
-ocurre al abrir cualquier página. Prisma no les manda tu nombre, ni tu correo, ni
-tus preferencias, porque no los tiene.</p>
-<ul>
-  <li><b>GitHub</b>, que es también donde está alojada la app: de ahí se descarga un
-      archivo con los titulares. Lo prepara cada 20 minutos un robot de Prisma que lee
-      los canales públicos de los medios. <b>Ese robot no recibe nada de tu aparato</b>
-      ni sabe quién lo lee: solo va a buscar noticias y las deja en un archivo.</li>
-  <li><b>Los medios del catálogo</b> (221 sitios de prensa): sus canales de noticias,
-      cuando el archivo del robot no trae alguno.</li>
-  <li><b>Puentes públicos</b> (corsproxy.io, allorigins) y, si lo configuras, tu propio
-      puente: hacen de intermediarios porque el navegador no puede leer directamente
-      la mayoría de los canales.</li>
-  <li><b>Google News</b> y <b>GDELT</b>: búsquedas de noticias por tema o municipio.</li>
-  <li><b>YouTube</b> (en modo <i>youtube-nocookie</i>): video, shorts y los canales en
-      vivo. Si le das a reproducir, YouTube recibe datos suyos según su propia
-      política.</li>
-  <li><b>Internet Archive</b>: documentales, televisión histórica y portadas de otros días.</li>
-  <li><b>radio-browser</b>: el directorio de emisoras.</li>
-  <li><b>Google Fonts</b>, <b>unpkg</b> y <b>CARTO</b>: tipografías y el mapa.</li>
-  <li><b>Google Traductor</b> o <b>MyMemory</b>: solo si tocas «Traducir». Se les envía el
-      titular, nada más.</li>
-</ul>
+<section>
+  <h2>Qué sale de él, y hacia dónde</h2>
+  <div>
+    <p>Prisma no aloja noticias: las pide en el momento. Cada sitio al que le pide algo ve tu dirección IP, como cuando abres cualquier página. Tu nombre y tu correo no los recibe nadie, porque Prisma no los tiene.</p>
+    <h3>Al abrir la app</h3>
+    <dl>
+      <div><dt>GitHub</dt><dd>Ahí está alojada la app, y de ahí baja el archivo de titulares. Lo prepara un robot de Prisma que lee los medios varias veces al día. El robot no recibe nada de tu aparato ni sabe quién lo lee.</dd></div>
+      <div><dt>Los medios del catálogo</dt><dd>Las fotos de sus noticias y, en los que lo permiten, sus titulares más recientes.</dd></div>
+      <div><dt>Google Fonts</dt><dd>La letra de la app.</dd></div>
+    </dl>
+    <h3>Según lo que uses</h3>
+    <dl>
+      <div><dt>YouTube</dt><dd>Las carátulas y los videos de Canal, En vivo, Video y Shorts. Prisma usa su reproductor de privacidad mejorada, pero al reproducir YouTube recibe datos tuyos según su propia política.</dd></div>
+      <div><dt>Emisoras de radio</dt><dd>El directorio es de radio-browser. El sonido y el logo vienen de cada emisora.</dd></div>
+      <div><dt>Internet Archive</dt><dd>Los documentales, la televisión y las portadas de antes, con las palabras que busques.</dd></div>
+      <div><dt>Google Noticias y GDELT</dt><dd>Lo que escribes al buscar en el mundo, en tu municipio o entre los desmentidos.</dd></div>
+      <div><dt>Google Traductor o MyMemory</dt><dd>El titular que mandas a traducir. Si enciendes «Traducir solos los titulares extranjeros», cada titular en otro idioma que te vaya saliendo.</dd></div>
+      <div><dt>Intermediarios</dt><dd>corsproxy.io, AllOrigins, CodeTabs, cors.eu.org y rss2json traen lo que el navegador no puede pedir solo. Ven la dirección que se pide, con las palabras de tu búsqueda. Si pones tu propio puente en Ajustes, ese va primero.</dd></div>
+    </dl>
+  </div>
+</section>
 
-<h2>La clave de IA, si pones una</h2>
-<p>Las funciones de resumen automático usan <b>tu propia clave</b> de Anthropic, que tú
-decides poner. Se guarda solo en tu aparato y solo se envía a
-<code>api.anthropic.com</code> cuando usas esas funciones, junto con los titulares que
-se van a resumir. Prisma no la ve, no la copia y no la comparte. Si no pones
-clave, esas funciones simplemente no se activan y el resto de la app funciona igual.</p>
+<section>
+  <h2>Si pones una clave de IA</h2>
+  <div>
+    <p>La clave es tuya, de Anthropic. Se guarda en este aparato y solo se le envía a Anthropic, junto con lo que le pidas: los titulares que resume, compara o traduce, o el reporte que quieras que revise. Prisma no la ve.</p>
+    <p>Sin clave, esas funciones quedan apagadas y todo lo demás funciona igual.</p>
+  </div>
+</section>
 
-<h2>Lo que Prisma NO hace</h2>
-<ul>
-  <li>No pide registro, cuenta, correo ni teléfono.</li>
-  <li>No lleva publicidad ni redes de anuncios.</li>
-  <li>No lleva medidores de audiencia ni analítica de ningún tipo.</li>
-  <li>No sabe quién eres ni construye ningún perfil tuyo.</li>
-  <li>No accede a tus contactos, tu cámara, tu micrófono ni tus archivos.</li>
-  <li>No usa tu ubicación: cuando escribes tu municipio, lo escribes tú.</li>
-  <li>No vende ni cede datos, porque no los recoge.</li>
-</ul>
+<section>
+  <h2>Lo que Prisma no hace</h2>
+  <ul>
+    <li>No pide registro, correo ni teléfono.</li>
+    <li>No lleva anuncios ni analítica, ni arma un perfil tuyo.</li>
+    <li>No usa tu ubicación: el municipio lo escribes tú.</li>
+    <li>No entra a tus contactos, tu cámara ni tu micrófono. De tus archivos solo lee el respaldo que tú escojas al restaurar una copia.</li>
+    <li>No vende ni cede datos, porque no los recoge.</li>
+  </ul>
+</section>
 
-<h2>Menores</h2>
-<p>Prisma muestra noticias de actualidad de medios profesionales, que pueden tratar
-hechos duros (conflictos, sucesos). No está dirigida a menores de 13 años y no
-recoge datos de nadie, sea cual sea su edad.</p>
+<section>
+  <h2>Menores</h2>
+  <p>Prisma muestra noticias de medios profesionales, que pueden tratar hechos duros. No está dirigida a menores de 13 años, y no recoge datos de nadie, tenga la edad que tenga.</p>
+</section>
 
-<h2>Tus derechos</h2>
-<p>Conforme a la Ley 1581 de 2012 de Colombia (habeas data) tienes derecho a conocer,
-actualizar, rectificar y suprimir tus datos personales. En Prisma esos derechos se
-ejercen directamente y sin pedir permiso: los datos están en tu aparato y los
-borras tú desde <b>Ajustes → Borrar mis datos</b>. Si quieres preguntar cualquier
-cosa, escribe a <a href="mailto:joan.hispanista@gmail.com">joan.hispanista@gmail.com</a>.</p>
+<section>
+  <h2>Tus derechos</h2>
+  <p>La Ley 1581 de 2012 de Colombia te da derecho a conocer, actualizar, rectificar y suprimir tus datos. Aquí los ejerces tú, sin pedirle permiso a nadie: están en tu aparato y se borran en Ajustes.</p>
+</section>
 
-<h2>Cambios</h2>
-<p>Si algún día Prisma empieza a recoger algo, esta página se actualiza <b>antes</b> de
-que ocurra, con su fecha. El código es público y se puede revisar en
-<a href="https://github.com/joanhispanista-star/prisma-noticias" target="_blank" rel="noopener">GitHub</a>.</p>
+<section>
+  <h2>Quién responde</h2>
+  <div>
+    <p>Prisma es una aplicación personal hecha por Joan, en Colombia. Para cualquier duda, escribe a <a href="mailto:joan.hispanista@gmail.com">joan.hispanista@gmail.com</a>.</p>
+    <p>Si algún día Prisma empieza a recoger algo, esta página cambia antes de que ocurra. El código es público y se puede revisar en <a href="https://github.com/joanhispanista-star/prisma-noticias" target="_blank" rel="noopener">GitHub</a>.</p>
+  </div>
+</section>
 
-<p style="margin-top:26px"><a href="noticias.html">← Volver a Prisma</a></p>
-
-</div>
+</main>
+<footer class="pr pr-pie">Actualizada el 25 de diciembre de 2026.</footer>
 </body>
 </html>

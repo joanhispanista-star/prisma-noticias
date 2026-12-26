@@ -2,11 +2,14 @@
    Hace la app INSTALABLE en el escritorio y que funcione SIN internet una vez abierta.
    Archivo propio de Prisma (NO es el sw.js de MATRIX). Caché con nombre propio.
    Diseño seguro: solo toca peticiones del MISMO origen (el cascarón HTML);
-   los proxies, fuentes, APIs de traducción, radio, archivo, YouTube (todos de otro
+   los puentes, letras, traductores, radio, archivo y YouTube (todos de otro
    origen) pasan DIRECTOS a la red sin que el SW los intercepte ni los cachee. */
-const CACHE='prisma-shell-v4';
-const SHELL=['./','./index.html','./noticias.html','./estilos.css','./app.js','./catalogo.json','./envivo.json',
-             './manifest.webmanifest','./icono-512.png'];
+const CACHE='prisma-shell-v5';
+/* Si aquí falta un archivo de los que carga noticias.html, la app no abre sin internet.
+   El verificador compara las dos listas. */
+const SHELL=['./','./index.html','./noticias.html','./privacidad.html','./estilos.css',
+             './historias.js','./portada.js','./mapa.js','./app.js',
+             './catalogo.json','./envivo.json','./mundo.json','./manifest.webmanifest','./icono-512.png'];
 
 self.addEventListener('install',e=>{
   e.waitUntil(
@@ -32,7 +35,7 @@ self.addEventListener('fetch',e=>{
   // Otro origen (proxies/fuentes/APIs/YouTube/archive…) → red directa, el SW no se mete
   if(url.origin!==location.origin) return;
 
-  // Mismo origen (cascarón + estilos.css + app.js + catalogo.json): RED PRIMERO —
+  // Mismo origen (todo lo de SHELL): RED PRIMERO —
   // siempre lo último cuando hay señal; si no hay red, la copia cacheada → la app abre offline.
   // (network-first en todo evita servir una versión desincronizada durante el diseño).
   e.respondWith(

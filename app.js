@@ -19,11 +19,29 @@ function shareArticle(title,url){
   else if(navigator.clipboard){ navigator.clipboard.writeText(url).then(()=>toast('Enlace copiado')).catch(()=>toast('No se pudo copiar')); }
   else toast(url);
 }
-function timeAgo(d){ if(!d) return ''; const s=(Date.now()-d)/1000; if(s<60)return 'ahora'; if(s<3600)return Math.floor(s/60)+' min'; if(s<86400)return Math.floor(s/3600)+' h'; const dd=Math.floor(s/86400); if(dd<7)return dd+' d'; return new Date(d).toLocaleDateString('es-CO',{day:'numeric',month:'short'}); }
+/* un titular viene de fuera: solo se enlaza lo que es una página web */
+const enlace=u=>/^https?:\/\//i.test(u||'')?esc(u):'#';
+const ico=n=>`<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const plural=(n,uno,varios)=>n+' '+(n===1?uno:varios);
+const sinTildes=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const vacio=html=>`<div class="empty"><p>${html}</p></div>`;
+const pausa=()=>new Promise(r=>setTimeout(r,30));     // deja que el navegador pinte antes de ponerse a contar
+function hace(ts){
+  if(!ts) return '';
+  const m=Math.max(0,Math.round((Date.now()-ts)/60000));
+  if(m<1) return 'ahora mismo';
+  if(m<60) return 'hace '+m+'\u00a0min';                  // el número y su unidad no se separan al final del renglón
+  const h=Math.round(m/60); if(h<24) return 'hace '+h+'\u00a0h';
+  const d=Math.round(h/24); if(d<7) return 'hace '+plural(d,'día','días').replace(' ','\u00a0');
+  return 'el '+new Date(ts).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'});
+}
+const hora=ts=>ts?`<time data-ts="${ts}">${hace(ts)}</time>`:'';
+/* renglones grises mientras algo llega */
+function esperar(caja,n,clase){ caja.innerHTML=''; for(let i=0;i<n;i++) caja.appendChild(el('div','sk'+(clase?' '+clase:''),'<div class="l"></div><div class="l s"></div>')); }
 
 /* ---------- almacenamiento ---------- */
 const SK='noticias_v1', KK='noticias_api_key';
-const defaults={ lang:'es', auto:false, proxy:'auto', worker:'', cat:'todas', reg:'todas', bias:'all', off:[], saved:[], follows:[], lastVisit:0, reports:[], lugares:[] };
+const defaults={ lang:'es', auto:false, proxy:'auto', worker:'', cat:'todas', reg:'todas', bias:'all', off:[], saved:[], follows:[], lastVisit:0, reports:[], lugares:[], videos:'mio' };
 let ST = load();
 function load(){ try{ return Object.assign({}, defaults, JSON.parse(localStorage.getItem(SK)||'{}')); }catch(e){ return {...defaults}; } }
 function save(){ try{ localStorage.setItem(SK, JSON.stringify(ST)); }catch(e){} }
@@ -53,41 +71,9 @@ function biasClass(o){
 }
 function biasWord(o){
   if(o.sesgo==='estatal') return 'Estatal';
-  const c=biasClass(o);
-  return {izq:'Izquierda',ci:'Centro-izq',centro:'Centro',cd:'Centro-der',der:'Derecha'}[c];
+  // enteras: el reportero del Canal lee esta palabra en voz alta, y «centro izq» no es español
+  return {izq:'Izquierda',ci:'Centro-izquierda',centro:'Centro',cd:'Centro-derecha',der:'Derecha'}[biasClass(o)];
 }
-function biasBadge(o){
-  const c=biasClass(o);
-  const t=o.sesgo==='estatal'? ('Medio estatal · '+o.pais) : ('Sesgo: '+biasWord(o)+' · fuente: '+(o.fuente||'—'));
-  return `<span class="bbadge ${c}" title="${esc(t)}"><span class="dt"></span>${biasWord(o)}</span>`;
-}
-
-/* ============================================================
-   COORDENADAS para el mapa (lat,lng)
-   ============================================================ */
-const COORD_PAIS={
-  'EE.UU.':[38,-97],'Reino Unido':[54,-2],'España':[40,-3.7],'Colombia':[4.6,-74.1],'Argentina':[-34.6,-58.4],
-  'México':[19.4,-99.1],'Francia':[46.6,2.3],'Alemania':[51.2,10.4],'Rusia':[55.7,37.6],'China':[39.9,116.4],
-  'Catar':[25.3,51.5],'Turquía':[39.9,32.8],'India':[28.6,77.2],'Japón':[35.7,139.7],
-  'Israel':[31.5,34.9],'Australia':[-25,134],'Singapur':[1.35,103.8],'Congo (Rep.)':[-4.26,15.24],
-  'Perú':[-9.2,-75],'Chile':[-33.4,-70.7],
-  // regiones (respaldo cuando no hay ciudad ni país exacto)
-  'Europa':[50.1,9.1],'Latinoamérica':[-15,-60],'Medio Oriente':[31,35.5],'Asia':[34,100],
-  'Oceanía':[-25,134],'África':[2,20],'Global':[20,0]
-};
-/* ciudades para dar el toque "por ciudades" */
-const CIUDADES={
-  'washington':[38.9,-77],'new york':[40.7,-74],'nueva york':[40.7,-74],'los angeles':[34,-118.2],'london':[51.5,-0.12],
-  'londres':[51.5,-0.12],'paris':[48.85,2.35],'parís':[48.85,2.35],'berlin':[52.5,13.4],'berlín':[52.5,13.4],
-  'madrid':[40.4,-3.7],'barcelona':[41.4,2.17],'moscow':[55.75,37.6],'moscú':[55.75,37.6],'kyiv':[50.45,30.5],
-  'kiev':[50.45,30.5],'gaza':[31.5,34.45],'tel aviv':[32.08,34.78],'jerusalem':[31.78,35.22],'jerusalén':[31.78,35.22],
-  'beijing':[39.9,116.4],'pekín':[39.9,116.4],'tokyo':[35.68,139.7],'tokio':[35.68,139.7],'delhi':[28.6,77.2],
-  'bogota':[4.6,-74.08],'bogotá':[4.6,-74.08],'medellin':[6.25,-75.56],'medellín':[6.25,-75.56],'cali':[3.45,-76.53],
-  'buenos aires':[-34.6,-58.4],'ciudad de méxico':[19.4,-99.1],'mexico city':[19.4,-99.1],'caracas':[10.5,-66.9],
-  'lima':[-12.05,-77.04],'santiago':[-33.45,-70.66],'brasilia':[-15.8,-47.9],'são paulo':[-23.55,-46.63],
-  'doha':[25.3,51.5],'dubai':[25.2,55.27],'estambul':[41,28.98],'istanbul':[41,28.98],'roma':[41.9,12.5],'rome':[41.9,12.5],
-  'bruselas':[50.85,4.35],'brussels':[50.85,4.35],'ginebra':[46.2,6.14],'seúl':[37.57,126.98],'seoul':[37.57,126.98]
-};
 
 /* ============================================================
    PROXY / lectura de feeds
@@ -100,12 +86,12 @@ const CIUDADES={
      codetabs   → muerto.
      corseu     → muerto.
    Por eso ninguno va solo: se corre una carrera y gana el que conteste. */
-/* EL PUENTE DE PRISMA — la única línea que hay que rellenar para que la Portada
-   traiga los 221 medios a CUALQUIER lector, sin que él configure nada.
+/* EL PUENTE DE PRISMA. La portada ya no lo necesita (la trae el robot); lo que
+   sigue esperándolo son las búsquedas: Mi pueblo y los rumores.
    Se monta gratis en 10 minutos siguiendo DESPLEGAR-PUENTE.txt y se pega aquí:
      const PUENTE_OFICIAL='https://prisma-puente.TU-USUARIO.workers.dev';
-   Vacío, la app funciona igual pero solo con las fuentes que se dejan leer en
-   directo (unas 25 de 221): los puentes públicos gratuitos están saturados. */
+   Vacío, la app funciona igual y esas búsquedas miran solo en lo que Prisma ya
+   tiene, diciéndolo: los puentes públicos gratuitos están caídos o saturados. */
 const PUENTE_OFICIAL='';
 const puente=()=>(((ST.worker&&ST.worker.trim())||PUENTE_OFICIAL)||'').replace(/\/+$/,'');
 const PROXIES={
@@ -185,9 +171,18 @@ async function pedirPorVia(name,url,timeout,opciones){
     const r=await fetch(PROXIES[name](url),Object.assign({signal:ctrl.signal},opciones||{}));
     if(!r.ok){ if(RECHAZO.has(r.status)) puenteFallo(name); return null; }
     puenteOk(name);
-    return await r.text();
+    return letras(await r.arrayBuffer(),r.headers.get('content-type'));
   }catch(e){ puenteFallo(name); return null; }
   finally{ clearTimeout(to); }
+}
+/* No todos los medios escriben en UTF-8 (Reforma, Folha, Global Times): leídos como
+   si lo fueran, cada tilde sale rota. Es la misma cuenta que hace el robot: primero
+   UTF-8 estricto y, si no cuadra, lo que diga el propio feed. */
+function letras(bytes,tipo){
+  try{ return new TextDecoder('utf-8',{fatal:true}).decode(bytes); }catch(e){}
+  const inicio=new TextDecoder('windows-1252').decode(bytes.slice(0,300));
+  const dice=[(String(tipo||'').match(/charset=["']?([^;"'\s]+)/i)||[])[1],(inicio.match(/encoding=["']([^"']+)/i)||[])[1]].find(x=>x&&!/^utf-?8$/i.test(x));
+  try{ return new TextDecoder(dice||'windows-1252').decode(bytes); }catch(e){ return new TextDecoder('windows-1252').decode(bytes); }
 }
 
 /* ---------- memoria de vía por medio ----------
@@ -261,7 +256,7 @@ function parseFeed(xml, outlet){
     let link=tagText(n,'link');
     if(!link){ const ls=n.getElementsByTagName('link'); for(const l of ls){ const rel=l.getAttribute('rel'); if(!rel||rel==='alternate'){ link=l.getAttribute('href')||''; if(link)break; } } }
     let descRaw=tagText(n,'description')||tagText(n,'summary')||tagText(n,'content:encoded')||tagText(n,'content');
-    const desc=stripHtml(descRaw).slice(0,320);
+    const desc=HISTORIAS.letras(stripHtml(descRaw)).slice(0,320);
     const dateS=tagText(n,'pubDate')||tagText(n,'published')||tagText(n,'updated')||tagText(n,'dc:date');
     let ts=dateS? Date.parse(dateS): 0; if(isNaN(ts)) ts=0;
     // Google News añade " - Medio" al final del titular: lo quitamos
@@ -272,6 +267,7 @@ function parseFeed(xml, outlet){
     const secc=(link.match(/\/(mundo|internacional|world|politic[ao]|economi[ao]|business|money|tecnolog[ií]a|technology|tech|ciencia|science|salud|health|deporte|sport|cultura|culture|entertainment|espectaculos|farandula|gente|opinion)\b/i)||[])[1];
     if(secc) cats.push(secc.toLowerCase());
     const img=pickImg(n,descRaw);
+    ftitle=HISTORIAS.titularLimpio(ftitle,outlet); if(!ftitle||!ts) continue;      // la misma regla que usa el robot: sin fecha no se sabe si es de hoy
     out.push({title:ftitle,link,desc,ts,img,outlet:outlet.id,cats});
   }
   return out;
@@ -344,7 +340,7 @@ async function fetchOutletItems(outlet){
         if(j&&j.status==='ok'&&Array.isArray(j.items)){
           const it=j.items.map(x=>({title:stripHtml(x.title),link:x.link,
             desc:stripHtml(x.description||x.content||'').slice(0,320),
-            ts:Date.parse(x.pubDate)||0, img:x.thumbnail||(x.enclosure&&x.enclosure.link)||'', outlet:outlet.id})).filter(a=>a.title);
+            ts:Date.parse(x.pubDate)||0, img:x.thumbnail||(x.enclosure&&x.enclosure.link)||'', outlet:outlet.id})).map(a=>Object.assign(a,{title:HISTORIAS.titularLimpio(a.title,outlet)})).filter(a=>a.title&&a.ts);
           if(it.length) return it; } }catch(e){ puenteFallo('rss2json'); }
     }
   }
@@ -371,6 +367,12 @@ async function mapLimit(items,limit,fn){
   await Promise.all(workers); return ret;
 }
 
+/* La IA que usa quien pone su clave. El nombre va una sola vez: el día que Anthropic
+   retire este modelo se cambia aquí y nada más. La respuesta llega en bloques y no
+   siempre el primero es el texto, así que se escogen por su tipo. */
+const MODELO_IA='claude-haiku-4-5-20251001';
+const textoIA=j=>((j&&j.content)||[]).filter(b=>b.type==='text').map(b=>b.text).join('').trim();
+
 /* ---------- traducción ---------- */
 async function translate(text,target){
   target=target||ST.lang||'es'; if(!text) return text;
@@ -379,8 +381,8 @@ async function translate(text,target){
   if(key){
     try{
       const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-        body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:500,messages:[{role:'user',content:`Traduce al ${target==='es'?'español':target} de forma natural y neutral, sin añadir nada. Devuelve SOLO la traducción:\n\n${text}`}]})});
-      const j=await r.json(); const t=j&&j.content&&j.content[0]&&j.content[0].text; if(t) return t.trim();
+        body:JSON.stringify({model:MODELO_IA,max_tokens:500,messages:[{role:'user',content:`Traduce al ${target==='es'?'español':target} de forma natural y neutral, sin añadir nada. Devuelve SOLO la traducción:\n\n${text}`}]})});
+      const j=await r.json(), t=textoIA(j); if(t&&j.stop_reason!=='refusal') return t;
     }catch(e){}
   }
   // 2) Google (endpoint gtx): directo (manda CORS *) y si falla, vía proxy
@@ -402,26 +404,39 @@ async function translate(text,target){
 /* ============================================================
    ESTADO DE LA PORTADA
    ============================================================ */
-let FEED=[], shown=0, PAGE=18, loading=false, feedToken=0;
+let FEED=[], loading=false, feedToken=0;
 /* ============================================================
    EL ROBOT DE TITULARES
    ============================================================
    El navegador no puede leer casi ningún RSS, y los puentes públicos que lo
    hacían por él se murieron tres veces (la última, el 14-nov-2026, los cuatro a
    la vez: la portada quedó en 15 medios). Un servidor sí puede. Así que un robot
-   en GitHub (herramientas/robot-titulares.js) les pregunta a los 221 medios cada
-   20 minutos y deja UN archivo con sus titulares, tal cual los publican.
-   La app lee ese archivo primero. Lo que el robot no haya traído —o todo, si el
-   robot lleva horas parado— se sigue pidiendo por el camino de siempre.
+   en GitHub (herramientas/robot-titulares.js) les pregunta a los 221 medios varias
+   veces al día y deja UN archivo con sus titulares, tal cual los publican.
+   La app lee ese archivo primero, y después refresca por su cuenta los medios que
+   se dejan leer desde el navegador. Solo si el robot lleva más de un día parado se
+   vuelve al camino de los puentes.
    El robot no elige ni reescribe: qué sale y en qué orden lo decide esta app. */
 const ROBOT_URL='https://raw.githubusercontent.com/joanhispanista-star/prisma-noticias/datos/titulares.json';
-const RK='ntit_v1', ROBOT_FRESCO_MS=3*3600*1000;   // con más de 3 h, el robot está parado y no se le cree a solas
+/* Con cuántas horas se da por parado. Estaba en 3 y era un error de medida: a GitHub
+   se le pide una vuelta cada 20 minutos, pero la da cuando puede. En 100 vueltas
+   seguidas (827 horas, hasta el 25-dic-2026) la mediana fue 7 h y el hueco más largo
+   25,8 h: el 64 % del tiempo la app creía parado a un robot sano, enseñaba 100 medios
+   en vez de 221 y se iba a buscar puentes que llevan meses caídos. */
+const RK='ntit_v1', ROBOT_FRESCO_MS=30*3600*1000;
 let ROBOT=null, robotPedido=0;
 function robotArmar(doc){
   if(!doc||!Array.isArray(doc.items)||!doc.generado) return null;
   const t=Date.parse(doc.generado); if(!t) return null;
   const porMedio={};
-  for(const a of doc.items){ if(a&&a.title&&a.outlet&&byId[a.outlet]) (porMedio[a.outlet]=porMedio[a.outlet]||[]).push(a); }
+  /* La copia guardada puede ser de antes de una regla nueva, así que se vuelve a pasar.
+     Y sin fecha no entra nada: el feed viejo de CNN, muerto desde 2023, solo traía
+     anuncios de tarjetas de crédito, y la app los mostraba como titulares de hoy. */
+  for(const a of doc.items){
+    const o=a&&byId[a.outlet]; if(!o||!a.ts) continue;
+    a.title=HISTORIAS.titularLimpio(a.title,o); a.desc=HISTORIAS.letras(a.desc);
+    if(a.title) (porMedio[a.outlet]=porMedio[a.outlet]||[]).push(a);
+  }
   const medios=new Set(Object.keys(porMedio));
   // los videos de cada canal; la miniatura se deduce del identificador, por eso no viaja
   const videos={};
@@ -430,8 +445,11 @@ function robotArmar(doc){
     (videos[v.outlet]=videos[v.outlet]||[]).push({vid:v.vid,title:v.title||'',pub:v.pub||0,outlet:v.outlet,
       img:v.img||('https://i.ytimg.com/vi/'+v.vid+'/hqdefault.jpg')});
   }
+  const shorts=(doc.shorts||[]).filter(v=>v&&v.vid&&byId[v.outlet]).sort((a,b)=>(b.pub||0)-(a.pub||0));
   const desmentidos=(doc.desmentidos||[]).filter(x=>x&&x.title&&x.link&&x.d);
-  return medios.size ? {t,porMedio,medios,videos,desmentidos} : null;
+  // los medios que se dejan leer desde el navegador: el robot los comprueba en cada vuelta
+  const directos=new Set(doc.directos||[]);
+  return medios.size ? {t,porMedio,medios,videos,shorts,desmentidos,directos} : null;
 }
 const robotFresco=()=>!!(ROBOT && Date.now()-ROBOT.t<ROBOT_FRESCO_MS);
 const robotTraeVideos=()=>robotFresco() && !!ROBOT.videos && Object.keys(ROBOT.videos).length>0;
@@ -455,15 +473,16 @@ async function cargarRobot(){
   if(!ROBOT){ try{ ROBOT=robotArmar(JSON.parse(localStorage.getItem(RK)||'null')); }catch(e){} }
   return ROBOT;
 }
-function outletsFiltrados(){
-  return CATALOGO.filter(o=>!ST.off.includes(o.id))
-    .filter(o=> ST.reg==='todas' || o.region===ST.reg || (ST.reg==='Latinoamérica'&&o.region==='Colombia'))
-    .filter(o=> ST.bias==='all' || biasClass(o)===ST.bias);
-}
+/* Los filtros de la portada NO deciden qué medios se cargan. Lo hacían, y de ahí
+   salía una mentira: con «Derecha» escogida solo se cargaban los de derecha, y la
+   app anunciaba que la izquierda no cubría la noticia. Se cargan todos los que
+   están encendidos y se filtra después (portada.js). */
+const encendidos=()=>CATALOGO.filter(o=>!ST.off.includes(o.id));
+/* solo si el robot está parado: pedirles a 221 medios desde un teléfono satura los
+   puentes, así que se toman 100 repartidos entre todas las regiones */
 function activeOutlets(){
-  const list=outletsFiltrados();
-  // vista amplia (todas + todos los sesgos): muestrea con diversidad por región para no saturar (todos siguen accesibles al filtrar)
-  if(ST.reg==='todas' && ST.bias==='all' && list.length>100){
+  const list=encendidos();
+  if(list.length>100){
     const rank={alta:0,media:1,mixta:2,baja:3}, byReg={};
     list.forEach(o=>{ (byReg[o.region]=byReg[o.region]||[]).push(o); });
     Object.values(byReg).forEach(a=>a.sort((x,y)=>(rank[x.cred]||2)-(rank[y.cred]||2)));
@@ -473,67 +492,74 @@ function activeOutlets(){
   }
   return list;
 }
-async function buildFeed(){
-  const myToken=++feedToken; loading=true;
-  const feed=$('#feed'); feed.innerHTML='';
-  for(let i=0;i<8;i++){ feed.appendChild(el('div','sk','<div class="a"></div><div class="b"><div class="l"></div><div class="l s"></div></div>')); }
-  updateNet();
-  /* Primero el robot. Si su archivo está fresco, la portada sale de ahí en un
-     segundo, y se enseñan TODOS los medios que pasan el filtro: el muestreo a
-     100 existía para no saturar puentes, y aquí no hay puente que saturar. */
-  const robot=await cargarRobot();
-  if(myToken!==feedToken) return;
-  const fresco=robotFresco();
-  const outs= fresco ? outletsFiltrados() : activeOutlets();
-  if(!outs.length){ feed.innerHTML=''; feed.appendChild(el('div','empty','<div class="ic">🗂️</div><p>No hay fuentes activas con esos filtros. Cambia el sesgo o la región, o enciende medios en Ajustes.</p>')); loading=false; return; }
-  FEED=[]; shown=0;
-  const seen=new Set();
-  let firstPaint=false, pending=false, lastPaint=0;
-  const repaint=()=>{ if(myToken!==feedToken) return; FEED.sort((a,b)=>b.ts-a.ts); applyFeedFilters(); renderTicker(); if($('#v-mundo').classList.contains('on')) plotMap(); };
-  const schedulePaint=()=>{
-    if(myToken!==feedToken) return; const now=Date.now();
-    if(!firstPaint){ firstPaint=true; lastPaint=now; repaint(); return; }
-    if(now-lastPaint>700){ lastPaint=now; repaint(); }
-    else if(!pending){ pending=true; setTimeout(()=>{ pending=false; lastPaint=Date.now(); repaint(); },700); }
-  };
-  if(robot){
-    /* un archivo viejo se usa igual —mejor titulares de hace horas que una
-       portada vacía— pero entonces no se le cree a solas: abajo se vuelve a
-       preguntar a todos por el camino de siempre, y el chip dice de cuándo son */
-    const permitidos=new Set(outs.map(o=>o.id));
-    for(const id of robot.medios){
-      if(!permitidos.has(id)) continue;
-      for(const a of robot.porMedio[id]){ const k=a.title.toLowerCase().slice(0,70); if(k&&!seen.has(k)){ seen.add(k); FEED.push(a); } }
-    }
-    if(FEED.length) schedulePaint();
-    updateNet();
-  }
-  // lo que el robot no trajo —o todo, si el robot está parado— va por el camino de siempre
-  const porRed= fresco ? outs.filter(o=>!robot.medios.has(o.id)) : outs;
-  if(porRed.length){
-    probeProxy();   // ya NO bloqueamos hasta 5,5s: arranque breve y PROXY_WINNER se aplica en caliente
-    if(probeDone) await Promise.race([probeDone, new Promise(r=>setTimeout(r,1500))]);
-  }
-  if(myToken!==feedToken) return;   // el usuario cambió de filtro/pestaña: abandona
-  await mapLimit(porRed,8,async(o)=>{
-    const items=await loadOutlet(o);
-    if(myToken!==feedToken) return;
-    let added=false;
-    for(const a of items){ const k=a.title.toLowerCase().slice(0,70); if(k&&!seen.has(k)){ seen.add(k); FEED.push(a); added=true; } }
-    if(added) schedulePaint();
-  });
-  viaSave();                        // apunta por qué vía respondió cada medio, para la próxima vez
-  if(myToken!==feedToken) return;
-  loading=false;
-  if(!FEED.length){ feed.innerHTML=''; feed.appendChild(el('div','empty','<div class="ic">📭</div><p>No pudimos cargar noticias ahora. Revisa tu conexión, toca “Actualizar” o cambia el “puente” en Ajustes › Conexión.</p>')); $('#loadmore').style.display='none'; return; }
-  repaint();
+/* Lo que trajo el robot más lo recién leído: el feed de ahora pudo soltar ya una
+   noticia que hace una hora sí estaba, y perderla le quitaría una raya a su historia. */
+const POR_MEDIO=16, REFRESCO_MS=40*60*1000;
+function juntarTitulares(nuevos,viejos){
+  const k=new Set(), r=[];
+  for(const a of nuevos.concat(viejos||[])){ const t=a.title.toLowerCase(); if(k.has(t)) continue; k.add(t); r.push(a); if(r.length>=POR_MEDIO) break; }
+  return r;
 }
-function matchesFilters(a){
-  const o=byId[a.outlet]; if(!o) return false;
-  if(ST.cat!=='todas' && catOf(a,o)!==ST.cat) return false;
-  const q=($('#q').value||'').trim().toLowerCase();
-  if(q && !(a.title.toLowerCase().includes(q)||(a.desc||'').toLowerCase().includes(q)||o.nombre.toLowerCase().includes(q))) return false;
-  return true;
+let pintada=false;            // ¿ya hubo una primera portada?
+async function buildFeed(pedido){
+  const yo=++feedToken; loading=true;
+  if(!FEED.length) esqueletoLista();
+  updateNet();
+  const medios=encendidos();
+  if(!medios.length){
+    FEED=[]; PORTADA.historias=[]; loading=false; $('#loadmore').style.display='none';
+    $('#feed').innerHTML=vacio('Tienes apagados todos los medios. Enciende alguno en Ajustes y vuelve.'); return;
+  }
+  const porMedio=new Map();
+  const juntar=()=>{ FEED=[...porMedio.values()].flat().sort((a,b)=>(b.ts||0)-(a.ts||0)); };
+  /* al lector no se le mueve la lista mientras lee: si ya está en algo, se le avisa
+     que llegaron titulares y él decide cuándo ponerlos */
+  const mostrar=()=>{
+    armarHistorias();
+    if(pedido||!pintada||!ocupado()){ pintada=true; $('#novedad').hidden=true; pintarPortada(); }
+    else { const n=$('#novedad'); n.textContent='Llegaron titulares más nuevos. Ponerlos en la lista'; n.hidden=false; }
+    if($('#v-mundo').classList.contains('on')) verMapa();
+    if($('#v-canal').classList.contains('on')) pintarPrevia();
+  };
+  /* Primero el archivo del robot, tenga la edad que tenga: la portada sale en un
+     segundo y con todos los medios. Su edad se dice, no se esconde. */
+  const robot=await cargarRobot();
+  if(yo!==feedToken) return;
+  if(robot){
+    medios.forEach(o=>{ const t=robot.porMedio[o.id]; if(t) porMedio.set(o.id,t); });
+    juntar(); updateNet(); await pausa();
+    if(yo!==feedToken) return;
+    mostrar();
+  }
+  /* Después se refresca lo que se puede sin intermediarios: los medios que se dejan
+     leer desde el navegador. Con el robot parado de verdad (más de 30 h) se vuelve
+     al camino largo de los puentes, que es lento pero es lo que hay. */
+  const vivo=robotFresco();
+  let pedir=[];
+  if(!vivo) pedir=activeOutlets();
+  else {
+    if(pedido||Date.now()-robot.t>REFRESCO_MS) pedir=medios.filter(o=>robot.directos.has(o.id));
+    if(hasWorker()) pedir=pedir.concat(medios.filter(o=>!robot.medios.has(o.id)));    // con puente propio, también lo que el robot no trajo
+  }
+  if(!vivo&&pedir.length){
+    probeProxy();
+    if(probeDone) await Promise.race([probeDone, new Promise(r=>setTimeout(r,1500))]);
+    if(yo!==feedToken) return;
+  }
+  let nuevos=0, turno=Date.now();
+  await mapLimit(pedir,vivo?5:8,async o=>{
+    const url=(o.rss||[])[0];
+    const items= vivo&&robot.directos.has(o.id) ? (url?await tryProxy(url,'direct',o,6000):null) : await loadOutlet(o);
+    if(yo!==feedToken||!items||!items.length) return;
+    const antes=porMedio.get(o.id)||[], sabidos=new Set(antes.map(a=>a.title.toLowerCase()));
+    nuevos+=items.filter(a=>!sabidos.has(a.title.toLowerCase())).length;
+    porMedio.set(o.id,juntarTitulares(items,antes));
+    if(!vivo&&Date.now()-turno>2500){ turno=Date.now(); juntar(); mostrar(); }        // sin robot van llegando de a poco: se enseña lo que hay
+  });
+  if(yo!==feedToken) return;
+  viaSave(); loading=false;
+  if(nuevos){ juntar(); await pausa(); if(yo!==feedToken) return; mostrar(); }
+  if(!FEED.length) pintarLista();
 }
 /* clasificación de categoría: 1) etiquetas del propio feed, 2) puntuación por palabras (ES+EN, con límites de palabra) */
 const CAT_RULES=[
@@ -585,260 +611,9 @@ function catOf(a,o){
   a._cat = bestScore>=2 ? best : 'mundo';
   return a._cat;
 }
-let viewMode='titulares';
-function applyFeedFilters(){
-  const feed=$('#feed'); feed.className=(viewMode==='historias')?'':'feedgrid'; feed.innerHTML=''; shown=0;
-  if(viewMode==='guardados'){ renderGuardados(); return; }
-  const list=FEED.filter(matchesFilters);
-  if(!list.length){
-    feed.appendChild(el('div','empty','<div class="ic">📭</div><p>No encontramos noticias con esos filtros. Prueba con “Actualizar”, otra región o menos filtros.</p>'));
-    $('#loadmore').style.display='none'; return;
-  }
-  FEED._filtered=list;
-  if(viewMode==='historias'){ renderHistorias(list); $('#loadmore').style.display='none'; return; }
-  renderMore();
-}
-function renderMore(){
-  const list=FEED._filtered||[]; const feed=$('#feed');
-  const slice=list.slice(shown,shown+PAGE);
-  slice.forEach(a=>feed.appendChild(card(a)));
-  shown+=slice.length;
-  $('#loadmore').style.display= shown<list.length? 'flex':'none';
-}
-/* ---- guardar noticias ---- */
-function isSaved(link){ return (ST.saved||[]).some(s=>s.link===link); }
-function toggleSave(a,btn){
-  ST.saved=ST.saved||[];
-  const i=ST.saved.findIndex(s=>s.link===a.link);
-  if(i>=0){ ST.saved.splice(i,1); if(btn){btn.classList.remove('on');btn.textContent='☆';} toast('Quitado de guardados'); if(viewMode==='guardados')applyFeedFilters(); }
-  else { ST.saved.unshift({title:a.title,link:a.link,outlet:a.outlet,ts:a.ts,desc:a.desc||'',img:a.img||''}); if(btn){btn.classList.add('on');btn.textContent='★';} toast('Guardado ✓'); }
-  save();
-}
-function renderGuardados(){
-  const feed=$('#feed'); feed.className='feedgrid'; $('#loadmore').style.display='none';
-  const s=ST.saved||[];
-  if(!s.length){ feed.appendChild(el('div','empty','<div class="ic">★</div><p>Aún no guardas noticias. Toca la ☆ en cualquier titular para leerlo luego. Se guardan solo en este dispositivo.</p>')); return; }
-  s.forEach(a=>feed.appendChild(card(a)));
-}
-/* ---- agrupar la misma noticia (historias) + puntos ciegos ---- */
-const CLUSTER_STOP=new Set(('para como pero este esta esto esos esas entre sobre tras desde hasta porque cuando donde segun tambien contra video vivo ultima hora ultimas nuevo nueva noticia noticias tiene hace dice sera millones anos dias mundo pais paises the and for with from that this have will says said after more been they their what when over into about news says video live breaking says report reports could would first '+'').trim().split(/\s+/));
-function clusterTokens(a){
-  const t=(a.title||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
-  const words=t.match(/[a-z0-9]{4,}/g)||[]; const s=new Set();
-  words.forEach(w=>{ if(!CLUSTER_STOP.has(w)) s.add(w); }); return s;
-}
-function clusterStories(list){
-  const arts=list.slice(0,220).map(a=>({a,tk:clusterTokens(a)}));
-  const clusters=[];
-  for(const it of arts){
-    let best=null,bestShared=0;
-    for(const c of clusters){ let sh=0; for(const w of it.tk) if(c.seed.has(w)) sh++; if(sh>bestShared){bestShared=sh;best=c;} }
-    if(best && bestShared>=3){ best.items.push(it.a); }
-    else clusters.push({seed:it.tk,items:[it.a]});
-  }
-  return clusters;
-}
 function storyBucket(o){ const c=biasClass(o); return c==='estatal'?'estatal':(c==='izq'||c==='ci')?'izq':(c==='cd'||c==='der')?'der':'centro'; }
-function storyCard(cluster){
-  const items=cluster.items.slice().filter(a=>byId[a.outlet]);
-  const rep=items.slice().sort((x,y)=>(y.title.length)-(x.title.length))[0];
-  const cnt={izq:0,centro:0,der:0,estatal:0}, per={izq:[],centro:[],der:[],estatal:[]};
-  items.forEach(a=>{ const o=byId[a.outlet]; const b=storyBucket(o); cnt[b]++; per[b].push({a,o}); });
-  const total=cnt.izq+cnt.centro+cnt.der, nSrc=items.length;
-  let blind='',soft=false;
-  if(total>=3){
-    if(cnt.izq===0&&cnt.der>=2) blind='Punto ciego: la izquierda no lo cubre';
-    else if(cnt.der===0&&cnt.izq>=2) blind='Punto ciego: la derecha no lo cubre';
-    else if(cnt.izq/total>=0.8){blind='Sobre todo desde la izquierda';soft=true;}
-    else if(cnt.der/total>=0.8){blind='Sobre todo desde la derecha';soft=true;}
-    else if(cnt.izq>0&&cnt.der>0){blind='Cubierto en todo el espectro';soft=true;}
-  }
-  const img=(items.find(a=>a.img)||{}).img||'';
-  const bt=Math.max(1,cnt.izq+cnt.centro+cnt.der+cnt.estatal);
-  const bar=`<div class="biasbar">${cnt.izq?`<i class="bi" style="width:${(cnt.izq/bt*100).toFixed(1)}%"></i>`:''}${cnt.centro?`<i class="bc" style="width:${(cnt.centro/bt*100).toFixed(1)}%"></i>`:''}${cnt.der?`<i class="bd" style="width:${(cnt.der/bt*100).toFixed(1)}%"></i>`:''}${cnt.estatal?`<i class="be" style="width:${(cnt.estatal/bt*100).toFixed(1)}%"></i>`:''}</div>`;
-  const COL={izq:'var(--izq)',centro:'var(--centro)',der:'var(--der)',estatal:'var(--estatal)'};
-  let vers=''; ['izq','centro','der','estatal'].forEach(b=>per[b].forEach(x=>{ vers+=`<div class="story-ver"><span class="vdot" style="background:${COL[b]}"></span><div><a href="${esc(x.a.link)}" target="_blank" rel="noopener">${esc(x.a.title)}</a><span class="vsrc">${esc(x.o.nombre)} · ${biasWord(x.o)}${x.a.ts?(' · '+timeAgo(x.a.ts)):''}</span></div></div>`; }));
-  const c=el('article','storycard');
-  c.innerHTML=`
-    <div class="story-top">
-      <div class="story-thumb" ${img?`style="background-image:url('${esc(img)}')"`:''}>${img?'':'<div class="ni">🧩</div>'}</div>
-      <div class="story-b">
-        <div class="story-t">${esc(rep.title)}</div>
-        <div class="story-meta"><b style="color:var(--negro)">${nSrc} medios</b> lo cubren ${blind?`· <span class="blindspot ${soft?'soft':''}">${soft?'':'⚠️ '}${esc(blind)}</span>`:''}</div>
-        ${bar}
-      </div>
-    </div>
-    <details class="story-more"><summary>Ver las ${nSrc} versiones (izquierda → derecha)</summary>${vers}</details>`;
-  return c;
-}
-function renderHistorias(list){
-  const feed=$('#feed');
-  const clusters=clusterStories(list);
-  const multi=clusters.filter(c=>c.items.length>=2).sort((a,b)=>b.items.length-a.items.length);
-  const singles=clusters.filter(c=>c.items.length<2).map(c=>c.items[0]);
-  if(multi.length){ const h=el('div','arch-h'); h.innerHTML='🧩 La misma noticia en varios medios <span class="n">· '+multi.length+' historias · abre para ver todas las versiones</span>'; feed.appendChild(h);
-    multi.slice(0,40).forEach(c=>feed.appendChild(storyCard(c))); }
-  else { feed.appendChild(el('div','empty','<div class="ic">🧩</div><p>Aún no hay suficientes fuentes cargadas para agrupar historias. Espera a que cargue la Portada o quita filtros.</p>')); }
-  if(singles.length){ const h=el('div','arch-h'); h.style.marginTop='20px'; h.innerHTML='📰 Otras noticias <span class="n">· por ahora con una sola fuente</span>'; feed.appendChild(h);
-    const g=el('div','feedgrid'); singles.slice(0,24).forEach(a=>g.appendChild(card(a))); feed.appendChild(g); }
-}
-function card(a){
-  const o=byId[a.outlet]; if(!o) return extCard(a);
-  const c=el('article','art');
-  const cat=catOf(a,o);
-  const catLabel={mundo:'Mundo',politica:'Política',economia:'Economía',tecnologia:'Tecnología',ciencia:'Ciencia',deportes:'Deportes',cultura:'Cultura'}[cat];
-  c.innerHTML=`
-    <div class="thumb" ${a.img?`style="background-image:url('${esc(a.img)}')"`:''}>
-      ${a.img?'':'<div class="noimg">📰</div>'}
-      <span class="cat">${catLabel}</span>
-    </div>
-    <div class="art-b">
-      <div class="art-src">${biasBadge(o)} <span class="nm">${esc(o.nombre)}</span> · ${esc(o.pais)} · ${timeAgo(a.ts)}</div>
-      <h3 class="art-t">${esc(a.title)}</h3>
-      <p class="art-x">${esc(a.desc||'')}</p>
-      <div class="art-foot">
-        <a class="lnk" href="${esc(a.link)}" target="_blank" rel="noopener">Abrir ↗</a>
-        <button class="lnk tr">🌐 Traducir</button>
-        <button class="lnk ver">🧭 Canal</button>
-        <button class="lnk sh">↗ Compartir</button>
-        <button class="bookmark ${isSaved(a.link)?'on':''}" title="Guardar para leer luego">${isSaved(a.link)?'★':'☆'}</button>
-      </div>
-    </div>`;
-  c.querySelector('.sh').addEventListener('click',()=>shareArticle(a.title,a.link));
-  c.querySelector('.bookmark').addEventListener('click',e=>toggleSave(a,e.currentTarget));
-  // traducir
-  c.querySelector('.tr').addEventListener('click',async(e)=>{
-    const btn=e.currentTarget; if(btn.classList.contains('done')){ c.querySelector('.art-t').textContent=a.title; c.querySelector('.art-x').textContent=a.desc||''; btn.classList.remove('done'); btn.innerHTML='🌐 Traducir'; return; }
-    btn.innerHTML='… traduciendo'; btn.disabled=true;
-    const [tt,tx]=await Promise.all([translate(a.title,ST.lang), a.desc?translate(a.desc,ST.lang):Promise.resolve('')]);
-    c.querySelector('.art-t').textContent=tt; if(tx)c.querySelector('.art-x').textContent=tx;
-    btn.disabled=false; btn.classList.add('done'); btn.innerHTML='✓ Original';
-  });
-  c.querySelector('.ver').addEventListener('click',()=>openChannel(o.id));
-  return c;
-}
-/* tarjeta para fuentes externas (GDELT): sesgo solo si reconocemos el dominio */
-function extCard(a){
-  const c=el('article','art');
-  const dom=(a.ext&&a.ext.domain)||''; const o=DOMAIN_IDX[dom]?byId[DOMAIN_IDX[dom]]:null;
-  const badge=o?biasBadge(o):'<span class="bbadge centro" title="Medio no clasificado por AllSides/MBFC"><span class="dt"></span>Sin clasificar</span>';
-  const nm=o?o.nombre:(dom||'Fuente externa');
-  const extra=(a.ext&&a.ext.country)?(' · '+esc(a.ext.country)):'';
-  c.innerHTML=`
-    <div class="thumb" ${a.img?`style="background-image:url('${esc(a.img)}')"`:''}>
-      ${a.img?'':'<div class="noimg">🌐</div>'}<span class="cat">Mundo</span></div>
-    <div class="art-b">
-      <div class="art-src">${badge} <span class="nm">${esc(nm)}</span>${extra} · ${timeAgo(a.ts)}</div>
-      <h3 class="art-t">${esc(a.title)}</h3>
-      <p class="art-x">${esc(a.desc||'')}</p>
-      <div class="art-foot">
-        <a class="lnk" href="${esc(a.link)}" target="_blank" rel="noopener">Abrir ↗</a>
-        <button class="lnk tr">🌐 Traducir</button>
-        <button class="lnk sh">↗ Compartir</button>
-      </div>
-    </div>`;
-  c.querySelector('.sh').addEventListener('click',()=>shareArticle(a.title,a.link));
-  c.querySelector('.tr').addEventListener('click',async(e)=>{
-    const btn=e.currentTarget;
-    if(btn.classList.contains('done')){ c.querySelector('.art-t').textContent=a.title; btn.classList.remove('done'); btn.innerHTML='🌐 Traducir'; return; }
-    btn.innerHTML='… traduciendo'; btn.disabled=true;
-    c.querySelector('.art-t').textContent=await translate(a.title,ST.lang);
-    btn.disabled=false; btn.classList.add('done'); btn.innerHTML='✓ Original';
-  });
-  return c;
-}
-/* búsqueda mundial con GDELT (CORS *, sin llave, ~1 pet/5s) */
 function parseGdeltDate(s){ const m=String(s||'').match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/); return m?Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6]):0; }
-async function worldSearch(){
-  const q=($('#q').value||'').trim();
-  if(!q){ toast('Escribe algo en el buscador para explorar el mundo'); $('#q').focus(); return; }
-  const myToken=++feedToken;   // invalida cualquier carga progresiva en curso (que no pise esto)
-  const feed=$('#feed'); feed.innerHTML=''; $('#loadmore').style.display='none';
-  feed.appendChild(el('div','',`<div style="grid-column:1/-1;padding:14px 16px;background:#fff;border:1px solid var(--linea);border-radius:14px;font-weight:700;font-size:13px">🌐 Buscando <b>“${esc(q)}”</b> en medios de todo el mundo (GDELT)…</div>`));
-  for(let i=0;i<6;i++) feed.appendChild(el('div','sk','<div class="a"></div><div class="b"><div class="l"></div><div class="l s"></div></div>'));
-  const url='https://api.gdeltproject.org/api/v2/doc/doc?query='+enc(q)+'&mode=artlist&format=json&maxrecords=48&sort=datedesc';
-  let arts=[], nollego=false;
-  await probeProxy();
-  try{ const raw=await fetchViaAny(url,9000); const j=JSON.parse(raw); arts=(j&&j.articles)||[]; }
-  catch(e){ nollego=true; }   // no es "no hay noticias": es que no pudimos preguntar
-  if(myToken!==feedToken) return;   // el usuario hizo otra cosa mientras tanto
-  feed.innerHTML='';
-  const back=el('div',''); back.style.gridColumn='1/-1';
-  back.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;border:1px solid var(--linea);border-left:3px solid var(--oro);border-radius:12px;padding:11px 15px;margin-bottom:4px">
-    <div style="font-size:13px;font-weight:700">🌐 ${nollego?('No se pudo preguntar por “'+esc(q)+'”'):(arts.length+' resultados del mundo para “'+esc(q)+'”')} <span style="color:var(--gris-claro);font-weight:600">· fuente: GDELT · el sesgo solo se muestra si reconocemos el medio</span></div>
-    <button class="btn btn-ghost btn-sm" id="btnBackFeed">← Volver a mi portada</button></div>`;
-  feed.appendChild(back);
-  $('#btnBackFeed').addEventListener('click',()=>{ $('#q').value=''; buildFeed().then(maybeAutoTranslate); });
-  if(!arts.length){
-    feed.appendChild(el('div','empty', nollego
-      ? '<div class="ic">🚧</div><p><b>No es que no haya noticias: es que no pudimos preguntar.</b> GDELT solo acepta una búsqueda cada 5 segundos por dirección, y la del puente público la comparte mucha gente, así que casi siempre está ocupada.<br><br>Con un <b>puente propio</b> (gratis, 10 minutos: mira <b>DESPLEGAR-PUENTE.txt</b>) esta búsqueda funciona siempre. Mientras tanto, tu portada y las demás pestañas siguen igual.</p>'
-      : '<div class="ic">🌐</div><p>GDELT no tiene nada indexado sobre “'+esc(q)+'”. Prueba con otras palabras o en otro idioma.</p>'));
-    return;
-  }
-  arts.forEach(g=>feed.appendChild(extCard({title:g.title,link:g.url,desc:'',ts:parseGdeltDate(g.seendate),img:g.socialimage&&/^https/.test(g.socialimage)?g.socialimage:'',ext:{domain:(g.domain||'').replace(/^www\./,''),country:g.sourcecountry,lang:g.language}})));
-}
-/* auto-traducción de titulares no-idioma (solo si ST.auto) */
-async function maybeAutoTranslate(){
-  if(!ST.auto) return;
-  const cards=$$('#feed .art');
-  await mapLimit(cards,4,async(c)=>{
-    const btn=c.querySelector('.tr'); if(btn && !btn.classList.contains('done')) btn.click();
-  });
-}
 
-/* ---------- ticker ---------- */
-function renderTicker(){
-  const top=(FEED||[]).slice(0,14);
-  if(!top.length){ $('#ticker').style.display='none'; return; }
-  const html=top.map(a=>`<a href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.title)}</a>`).join('');
-  $('#tickmove').innerHTML=html+html; $('#ticker').style.display='flex';
-}
-
-/* ============================================================
-   MAPA
-   ============================================================ */
-let map=null, mapLayer=null, leafletLoading=null;
-function loadLeaflet(){
-  if(window.L) return Promise.resolve();
-  if(leafletLoading) return leafletLoading;
-  leafletLoading=new Promise((res,rej)=>{
-    const css=el('link'); css.rel='stylesheet'; css.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(css);
-    const s=el('script'); s.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; s.onload=()=>res(); s.onerror=()=>rej(new Error('leaflet')); document.head.appendChild(s);
-  });
-  return leafletLoading;
-}
-function locFor(a,o){
-  const t=(a.title+' '+(a.desc||'')).toLowerCase();
-  for(const city in CIUDADES){ if(t.includes(city)) return {ll:CIUDADES[city],city}; }
-  const c=COORD_PAIS[o.pais]||COORD_PAIS[o.region]; if(c) return {ll:c,city:o.pais};
-  return null;
-}
-async function plotMap(){
-  try{ await loadLeaflet(); }catch(e){ $('#map').innerHTML='<div class="mapfallback">No se pudo cargar el mapa (sin internet o el CDN falló). El resto de Prisma funciona igual.</div>'; return; }
-  if(!map){
-    $('#map').innerHTML='';
-    map=L.map('map',{worldCopyJump:true,minZoom:2,maxZoom:8,scrollWheelZoom:true}).setView([20,0],2);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{attribution:'© OpenStreetMap · © CARTO',subdomains:'abcd',maxZoom:19}).addTo(map);
-  }
-  if(mapLayer) map.removeLayer(mapLayer);
-  mapLayer=L.layerGroup().addTo(map);
-  // agrupar noticias por ubicación
-  const groups={};
-  (FEED||[]).slice(0,240).forEach(a=>{ const o=byId[a.outlet]; if(!o)return; const loc=locFor(a,o); if(!loc)return;
-    const k=loc.ll.join(','); (groups[k]=groups[k]||{ll:loc.ll,city:loc.city,items:[]}).items.push({a,o}); });
-  const COL={izq:'#2b5fd0',ci:'#6f97e0',centro:'#8f949c',cd:'#e0906f',der:'#d23b28',estatal:'#7a4fd6'};
-  Object.values(groups).forEach(g=>{
-    const n=g.items.length; const r=Math.min(9+n*2.4,30);
-    // sesgo dominante
-    const tally={}; g.items.forEach(x=>{const c=biasClass(x.o); tally[c]=(tally[c]||0)+1;});
-    const dom=Object.keys(tally).sort((a,b)=>tally[b]-tally[a])[0]||'centro';
-    const m=L.circleMarker(g.ll,{radius:r,color:'#fff',weight:1.5,fillColor:COL[dom],fillOpacity:.82});
-    const lis=g.items.slice(0,6).map(x=>`<a class="pp-it" href="${esc(x.a.link)}" target="_blank" rel="noopener">${esc(x.a.title)} <span style="color:#9a9da4">· ${esc(x.o.nombre)}</span></a>`).join('');
-    m.bindPopup(`<div class="pp-h">${esc(g.city)} <span class="c">· ${n} noticia${n>1?'s':''}</span></div>${lis}`,{maxWidth:300});
-    m.addTo(mapLayer);
-  });
-  setTimeout(()=>map.invalidateSize(),120);
-}
 
 /* ============================================================
    CANAL · el reportero que no redacta
@@ -929,63 +704,25 @@ function titularesDelBloque(b){
 }
 function guionDelBloque(b,pos){
   const L=[];
-  const paises=b.paises.size, medios=b.ids.length;
-  L.push({ tipo:'cabecera', txt:(pos===0?'Abre el noticiero. ':'Siguiente historia. ')+
-    medios+' medios de '+paises+(paises===1?' país':' países')+' están cubriendo esto.' });
+  L.push({ tipo:'cabecera', txt:(pos===0?'Abre el noticiero. ':'Siguiente historia. ')+cuantos(b)+' están contando esto.' });
   for(const {a,o} of titularesDelBloque(b)){
+    const lado=o.sesgo==='estatal'?'medio estatal':biasWord(o).toLowerCase();
     L.push({ tipo:'titular', outlet:o.id, link:a.link,
              // el titular va literal: ni una palabra reescrita
-             txt:'"'+a.title.replace(/\s+/g,' ').trim()+'".',
-             qui:o.nombre+' · '+o.pais+' · '+(o.sesgo==='estatal'?'medio estatal':biasWord(o)),
-             voz:paraVoz(a.title)+'. Titular de '+o.nombre+', '+o.pais+', '+(o.sesgo==='estatal'?'medio estatal':biasWord(o))+'.' });
+             txt:'«'+a.title.replace(/\s+/g,' ').trim()+'»',
+             qui:o.nombre+', '+o.pais+', '+lado,
+             voz:paraVoz(a.title)+'. Titular de '+o.nombre+', '+o.pais+', '+lado+'.' });
   }
-  const tieneIzq=b.lados.has('izq'), tieneDer=b.lados.has('der');
-  if(tieneIzq&&!tieneDer) L.push({ tipo:'ciego', txt:'Punto ciego: ningún medio clasificado a la derecha está cubriendo esta historia.' });
-  else if(tieneDer&&!tieneIzq) L.push({ tipo:'ciego', txt:'Punto ciego: ningún medio clasificado a la izquierda está cubriendo esta historia.' });
-  else if(tieneIzq&&tieneDer) L.push({ tipo:'ciego', txt:'Esta historia se cubre en todo el espectro, de izquierda a derecha.' });
+  /* antes decía «ningún medio de la derecha está cubriendo esta historia». Prisma no
+     sabe eso: sabe qué hay entre los últimos titulares de los medios que leyó */
+  const falta=loQueFalta(b);
+  if(falta.length) falta.forEach(f=>L.push({ tipo:'ciego', txt:'Falta la '+deLado[f.lado]+'. '+textoFalta(f) }));
+  else if(b.lados.has('izq')&&b.lados.has('der')) L.push({ tipo:'ciego', txt:'La cuentan medios de izquierda y de derecha.' });
   return L;
 }
-/* Los titulares del MISMO hecho en idiomas distintos no comparten palabras
-   ("terremoto" / "earthquake"), así que el agrupador de la Portada los deja
-   separados y el noticiero repetiría la misma noticia cinco veces.
-   Lo que sí sobrevive a la traducción: los nombres propios y los números.
-   Con esa huella se fusiona — pero sólo si el token es RARO. "Colombia" aparece
-   en media portada y uniría noticias que no tienen nada que ver; "Jharkhand"
-   aparece en dos sitios y esos dos sitios son la misma historia. */
-function huellaDe(b){
-  const s=new Set();
-  b.items.forEach(a=>{
-    const t=a.title||'';
-    (t.match(/\d+[.,]?\d*/g)||[]).forEach(x=>s.add('#'+x.replace(',','.')));
-    (t.match(/\b[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{3,}\b/g)||[]).forEach(x=>s.add(x.toLowerCase()));
-  });
-  return s;
-}
-function fusionarBloques(bloques){
-  const H=bloques.map(huellaDe);
-  const df={};                                   // en cuántos bloques aparece cada token
-  H.forEach(h=>h.forEach(t=>{ df[t]=(df[t]||0)+1; }));
-  const padre=bloques.map((_,i)=>i);
-  const raiz=i=>{ while(padre[i]!==i) i=padre[i]=padre[padre[i]]; return i; };
-  for(let i=0;i<H.length;i++) for(let j=i+1;j<H.length;j++){
-    const comunes=[...H[i]].filter(t=>H[j].has(t));
-    const raro=comunes.some(t=>df[t]<=2);         // un token que solo comparten ellos dos
-    if(comunes.length>=2 || raro){ const a=raiz(i), b=raiz(j); if(a!==b) padre[a]=b; }
-  }
-  const grupos={};
-  bloques.forEach((b,i)=>{ const r=raiz(i); (grupos[r]=grupos[r]||[]).push(b); });
-  return Object.values(grupos).map(g=>{
-    if(g.length===1) return g[0];
-    const vistos=new Set(), items=[];
-    g.forEach(b=>b.items.forEach(a=>{ if(!vistos.has(a.link)){ vistos.add(a.link); items.push(a); } }));
-    return puntuarHistoria({items});             // se repuntúa con todas las fuentes juntas
-  }).filter(Boolean);
-}
 function construirCanal(){
-  const crudos=clusterStories(FEED||[]).map(puntuarHistoria).filter(Boolean);
-  const bloques=fusionarBloques(crudos)
-    .sort((x,y)=>y.puntos-x.puntos)
-    .slice(0,12);
+  // las mismas historias de la portada, y en el mismo orden: no hay una segunda selección
+  const bloques=(PORTADA.historias.length?PORTADA.historias:armarHistorias()).slice(0,12).map(h=>Object.assign({},h));
   bloques.forEach((b,i)=>{ b.lineas=guionDelBloque(b,i); });
   CANAL.bloques=bloques; CANAL.b=0; CANAL.l=0;
   return bloques.length;
@@ -1001,36 +738,30 @@ function pintarCanal(){
   const b=CANAL.bloques[CANAL.b]; if(!b) return;
   const cont=$('#canalLineas'); cont.innerHTML='';
   b.lineas.forEach((li,i)=>{
-    const d=el('div','canal-linea '+(li.tipo==='cabecera'?'cabecera':li.tipo==='ciego'?'ciego':'')+(i===CANAL.l?' on':''));
-    d.innerHTML=esc(li.txt)+(li.qui?`<span class="qui">${esc(li.qui)}</span>`:'');
+    const d=el('p','canal-linea '+li.tipo+(i===CANAL.l?' on':''));
+    const o=li.outlet&&byId[li.outlet];
+    d.innerHTML=(li.link?`<a href="${enlace(li.link)}" target="_blank" rel="noopener">${esc(li.txt)}</a>`:esc(li.txt))+(li.qui?`<span class="qui">${o?`<i class="r ${biasClass(o)}"></i>`:''}${esc(li.qui)}</span>`:'');
     cont.appendChild(d);
   });
   // por qué suena esta y no otra
   const p=$('#canalPorque'); p.hidden=false;
-  const lados=[...b.lados].map(x=>({izq:'izquierda',der:'derecha',centro:'centro',estatal:'estatal'}[x])).join(', ');
-  p.innerHTML=`<h4>Por qué suena esta historia</h4>
-    <div class="cifras">
-      <div class="cifra"><b>${b.ids.length}</b><span>medios independientes</span></div>
-      <div class="cifra"><b>${b.paises.size}</b><span>países</span></div>
-      <div class="cifra"><b>${b.lados.size}</b><span>posiciones del espectro</span></div>
-      <div class="cifra"><b>${timeAgo(b.reciente)}</b><span>lo más reciente</span></div>
-    </div>
-    <div class="quienes"><b>Quiénes la cubren:</b> ${b.ids.map(id=>esc(byId[id].nombre)+' <i style="color:var(--gris-claro);font-style:normal">('+esc(biasWord(byId[id])||'—')+')</i>').join(' · ')}
-    <br><b>Espectro presente:</b> ${esc(lados)}.
-    <br>Ninguna persona ordenó esta lista: es el resultado de contar fuentes.</div>`;
+  p.innerHTML=`<h3>Por qué suena esta historia</h3>
+    <p>Es la número ${CANAL.b+1} de ${CANAL.bloques.length}: la cuentan <b>${cuantos(b)}</b>, y el titular más reciente es de ${hace(b.reciente)}. Ninguna persona ordenó esta lista.</p>
+    ${espectroHtml(b.ids,{paso:1.55,grande:true})}${ejeHtml(cuentaLados(b.ids))}
+    <p class="letra">${b.ids.map(id=>esc(byId[id].nombre)).join(', ')}.</p>`;
   // la pantallita
   const v=videoDelBloque(b), caja=$('#canalVideo'), aviso=$('#canalAviso');
   if(v && CANAL.on){
     if(caja._canal!==v.canal.canal){
       caja._canal=v.canal.canal;
-      caja.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/live_stream?channel=${esc(v.canal.canal)}&autoplay=1&mute=1&rel=0&playsinline=1" allow="autoplay;encrypted-media;picture-in-picture" allowfullscreen playsinline></iframe>`;
+      caja.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/live_stream?channel=${esc(v.canal.canal)}&autoplay=1&mute=1&rel=0&playsinline=1" title="Señal en vivo de ${esc(v.canal.nombre)}" allow="autoplay;encrypted-media;picture-in-picture" allowfullscreen playsinline></iframe>`;
     }
     aviso.hidden=false;
-    const sobreVideo = v.propio
-      ? `📺 <b>Señal en vivo de ${esc(v.canal.nombre)}</b>, uno de los medios que cubre esta historia. Va sin sonido y <b>no es imagen de esta noticia</b>: es su emisión de ahora mismo.`
-      : `📺 <b>Señal en vivo de ${esc(v.canal.nombre)}</b>. Va sin sonido y <b>no es imagen de esta noticia</b>: ningún medio con señal en directo la está cubriendo, así que esto es su emisión de ahora mismo.`;
+    const sobreVideo = `<b>Señal en vivo de ${esc(v.canal.nombre)}</b>, sin sonido. `+(v.propio
+      ? 'Es uno de los medios que cuenta esta historia, pero <b>la imagen no es de esta noticia</b>: es su emisión de ahora mismo.'
+      : '<b>La imagen no es de esta noticia</b>: ningún medio con señal en directo la está contando, así que esto es su emisión de ahora mismo.');
     // si además no se oye la voz, eso va primero: es lo que el lector necesita saber
-    aviso.innerHTML = (CANAL.mudas>=4 ? textoSinVoz()+'<div style="height:7px"></div>' : '') + sobreVideo;
+    aviso.innerHTML = (CANAL.mudas>=4 ? '<p>'+textoSinVoz()+'</p>' : '') + '<p>'+sobreVideo+'</p>';
   }
 }
 function hablarLinea(){
@@ -1068,8 +799,8 @@ function hablarLinea(){
    escribiera aquí, el siguiente repintado se lo llevaría por delante. */
 function avisarSinVoz(){ pintarCanal(); }
 function textoSinVoz(){
-  return '🔇 <b>Tu aparato no está reproduciendo la voz</b> — silencio activado, permiso de sonido denegado o sin voces instaladas. '+
-         'El canal sigue pasando las historias con el texto en pantalla. Sube el volumen y vuelve a entrar para oírlo.';
+  return '<b>Tu aparato no está reproduciendo la voz.</b> Puede estar en silencio, sin permiso de sonido o sin voces instaladas. '+
+         'El canal sigue pasando las historias con el texto en pantalla; sube el volumen y vuelve a entrar para oírlo.';
 }
 function siguienteBloque(){
   CANAL.b++; CANAL.l=0;
@@ -1092,14 +823,17 @@ function llenarVocesCanal(){
   const natural=v=>(/natural|online|neural|enhanced|premium|siri/i.test(v.name)||v.localService===false);
   lista.sort((a,b)=>(natural(b)?1:0)-(natural(a)?1:0)||a.name.localeCompare(b.name));
   sel.innerHTML=lista.length
-    ? lista.map(v=>`<option value="${esc(v.name)}">${natural(v)?'★ ':''}${esc(v.name.replace(/^Microsoft /,''))}</option>`).join('')
-    : '<option value="">(sin voces en español)</option>';
+    ? lista.map(v=>`<option value="${esc(v.name)}">${esc(v.name.replace(/^Microsoft /,''))}${natural(v)&&!/natural/i.test(v.name)?' (natural)':''}</option>`).join('')
+    : '<option value="">Sin voces en español</option>';
   if(previo&&lista.some(v=>v.name===previo)) sel.value=previo;
 }
+/* dos cosas sonando a la vez no se entienden: lo que se enciende de último calla lo demás */
+function callarRadio(){ const r=$('#audio'); if(!r.paused){ r.pause(); pintarRadio(false); } }
+function callarPantallas(){ apagarTele(); if(CANAL.on) pararCanal(); }
 function arrancarCanal(){
-  if(!FEED.length){ toast('Cargando titulares…'); return; }
-  if(!construirCanal()){ toast('Aún no hay historias con varias fuentes. Espera a que cargue la Portada.'); return; }
-  CANAL.on=true; CANAL.pausado=false; CANAL.mudas=0;
+  if(!FEED.length){ toast('Los titulares todavía se están cargando'); return; }
+  if(!construirCanal()){ toast('Todavía no hay ninguna historia que cuenten dos medios'); return; }
+  callarRadio(); CANAL.on=true; CANAL.pausado=false; CANAL.mudas=0;
   CANAL.apagado=CANAL.apagado||$('#canalApagado');   // antes de que el iframe lo borre
   if(CANAL.apagado) CANAL.apagado.style.display='none';
   $('#canalMandos').hidden=false;
@@ -1113,55 +847,90 @@ function pararCanal(){
   CANAL.apagado=CANAL.apagado||$('#canalApagado');
   caja._canal=null; caja.innerHTML='';                 // esto se lleva por delante el iframe…
   if(CANAL.apagado){ CANAL.apagado.style.display=''; caja.appendChild(CANAL.apagado); }  // …y aquí vuelve la portada del canal
-  const p=$('#btnCanalPausa'); if(p) p.textContent='⏸ Pausar';
-  $('#canalMandos').hidden=true; $('#canalAviso').hidden=true;
+  const p=$('#btnCanalPausa'); if(p) p.textContent='Pausar';
+  $('#canalMandos').hidden=true; $('#canalAviso').hidden=true; $('#canalPorque').hidden=true;
+  pintarPrevia();
 }
-function relojCanal(){ const e=$('#canalReloj'); if(e) e.textContent=new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'}); }
+function relojCanal(){ const e=$('#canalReloj'); if(e) e.textContent=new Date().toLocaleTimeString('es-CO',{hour:'numeric',minute:'2-digit'}); }
+/* Con el canal apagado, la pantalla enseña la historia con la que abriría y el guion
+   las que vendrían después: se sabe qué se va a oír antes de darle volumen. */
+function pintarPrevia(){
+  const c=$('#canalLineas'), abre=$('#canalAbre'); if(!c||CANAL.on) return;
+  const H=PORTADA.historias.slice(0,6), h=H[0];
+  if(abre) abre.innerHTML= h
+    ? `<h3 class="canal-t${tituloDe(h.rep).length>100?' largo':''}" lang="${idiomaMostrado(h.rep)}">${esc(tituloDe(h.rep))}</h3>${espectroHtml(h.ids,{paso:1.6})}<p>Con esta abriría ahora mismo: la cuentan ${cuantos(h)}.</p>`
+    : '<p>Aquí sale la historia que más medios están contando, en cuanto lleguen los titulares.</p>';
+  c.innerHTML= H.length>1
+    ? `<p class="canal-espera">Después seguiría con estas:</p><ol class="canal-previa" start="2">${H.slice(1).map(x=>`<li><b lang="${idiomaMostrado(x.rep)}">${esc(tituloDe(x.rep))}</b><span>${cuantos(x)}</span></li>`).join('')}</ol>`
+    : '<p class="canal-espera">Aquí aparece lo que se va leyendo, con el medio que lo publicó.</p>';
+}
 
 /* ============================================================
-   EN VIVO (televisión de noticias, 24 horas)
+   EN VIVO · el muro de pantallas
    ============================================================
    La lista vive en envivo.json y NO se escribió a mano: sale de medir, canal
    por canal, cuánto lleva su emisión encendida (herramientas/comprobar-*.js).
    Una señal continua lleva días o años sin cortarse; una transmisión suelta
    —un juicio, una rueda de prensa— unas horas. Solo entran las continuas.
    Se abre con el canal, no con un video: YouTube resuelve en ese momento qué
-   está emitiendo, así que la lista no caduca aunque cambien de emisión. */
+   está emitiendo, así que la lista no caduca aunque cambien de emisión.
+   La IMAGEN sí depende de la emisión de hoy (el `vid`): si el canal la reinicia,
+   la imagen desaparece, queda su nombre en el recuadro y el canal abre igual. Y no
+   es lo que está saliendo al aire: es la carátula que cada canal le pone a su
+   emisión, y por eso la pantalla lo dice.
+   Hasta el 25-dic-2026 cada canal decía cuántos días llevaba al aire, y ese
+   número se había medido una sola vez, en agosto: cada día era más falso. */
 let ENVIVO=[];
 async function loadEnVivo(){
   if(ENVIVO.length) return ENVIVO;
   try{ const r=await fetch('envivo.json',{cache:'no-cache'}); if(r&&r.ok){ const d=await r.json(); if(Array.isArray(d)) ENVIVO=d; } }catch(e){}
   return ENVIVO;
 }
+const deDonde=(c,o)=>(o?`<i class="r ${biasClass(o)}"></i>${biasWord(o)}`:'<i class="r nadie"></i>Sin clasificar')+(c.pais?', '+esc(c.pais):'');
 function liveCard(c){
-  const o=c.medio?byId[c.medio]:null;
-  const dias=c.horasAlAire!=null?Math.round(c.horasAlAire/24):null;
-  const badge=o?biasBadge(o):'<span class="bbadge centro" title="Este canal no está clasificado por AllSides/MBFC"><span class="dt"></span>Sin clasificar</span>';
-  const d=el('div','live');
-  d.innerHTML=`<div class="lv-top"><span class="lv-dot"></span><span class="lv-nm">${esc(c.nombre)}</span></div>
-    <div class="lv-meta">${badge}${c.pais?('<span>'+esc(c.pais)+'</span>'):''}</div>
-    <div class="lv-pie"><span class="lv-antig">${dias!=null&&dias>=1?(dias+' día'+(dias>1?'s':'')+' al aire'):'señal continua'}</span><span class="lv-ver">▶ Ver</span></div>`;
-  d.addEventListener('click',()=>openLive(c.canal,c.nombre));
+  const d=el('button','live'); d.type='button'; d.dataset.canal=c.canal;
+  d.innerHTML=`<span class="lv-f" data-n="${esc(c.nombre)}">${c.vid?`<img src="https://i.ytimg.com/vi/${esc(c.vid)}/hqdefault_live.jpg" alt="" loading="lazy" decoding="async">`:''}</span>
+    <span class="lv-nm">${esc(c.nombre)}</span><span class="lv-meta">${deDonde(c,byId[c.medio])}</span>`;
+  /* cuando la señal ya no existe, YouTube contesta «no existe» y manda igual un cuadro
+     gris de 120 px, que el navegador da por bueno: se mira el tamaño */
+  const im=d.querySelector('img'), sin=si=>d.classList.toggle('sin-foto',si);
+  if(im){ im.addEventListener('error',()=>sin(true)); im.addEventListener('load',()=>sin(im.naturalWidth<=120)); } else sin(true);
+  d.addEventListener('click',()=>openLive(c.canal));
   return d;
+}
+let teleIdioma='', canalAbierto=null;
+function idiomasTele(){
+  const otros=[...new Set(ENVIVO.map(c=>c.lang).filter(l=>l&&l!=='es'&&l!=='en'))];
+  let nombre=l=>l; try{ const n=new Intl.DisplayNames(['es'],{type:'language'}); nombre=l=>n.of(l); }catch(e){}
+  return [['','Todos'],['es','En español'],['en','En inglés']].concat(otros.length?[['otros', otros.length<3?'En '+otros.map(nombre).join(' y '):'En otros idiomas']]:[]);
 }
 async function buildEnVivo(){
   const list=$('#livelist'); if(!list) return;
-  list.innerHTML='';
-  for(let i=0;i<6;i++) list.appendChild(el('div','sk','<div class="b"><div class="l"></div><div class="l s"></div></div>'));
+  if(!ENVIVO.length) esperar(list,8,'v');
   await loadEnVivo();
-  const f=($('#fLiveLang')&&$('#fLiveLang').value)||'';
-  const arr=ENVIVO.filter(c=> !f || (f==='otros' ? (c.lang!=='es'&&c.lang!=='en') : c.lang===f));
   list.innerHTML='';
-  if(!ENVIVO.length){ list.appendChild(el('div','empty','<div class="ic">📺</div><p>No se pudo cargar la lista de canales en vivo. Recarga la página.</p>')); return; }
-  if(!arr.length){ list.appendChild(el('div','empty','<div class="ic">📺</div><p>Ningún canal continuo en ese idioma, por ahora.</p>')); return; }
-  arr.forEach(c=>list.appendChild(liveCard(c)));
+  if(!ENVIVO.length){ list.innerHTML=vacio('No se pudo cargar la lista de canales. Revisa tu conexión y vuelve a abrir esta pestaña.'); loaded.envivo=false; return; }
+  $('#teleIdiomas').innerHTML=idiomasTele().map(([k,t])=>`<button type="button" class="segbtn${k===teleIdioma?' on':''}" data-l="${k}" aria-pressed="${k===teleIdioma}">${t}</button>`).join('');
+  ENVIVO.filter(c=> !teleIdioma || (teleIdioma==='otros' ? (c.lang!=='es'&&c.lang!=='en') : c.lang===teleIdioma)).forEach(c=>list.appendChild(liveCard(c)));
+  marcarCanal();
 }
-function openLive(canal,nombre){
-  const box=$('#modalBox'); box.className='box';
-  $('#modalInner').innerHTML=`<iframe class="vframe" src="https://www.youtube-nocookie.com/embed/live_stream?channel=${esc(canal)}&autoplay=1&rel=0&playsinline=1" allow="autoplay;encrypted-media;picture-in-picture;fullscreen" allowfullscreen playsinline frameborder="0"></iframe>
-    <a href="https://www.youtube.com/channel/${esc(canal)}/live" target="_blank" rel="noopener" style="display:block;text-align:center;background:#111;color:#fff;font-size:12.5px;font-weight:700;padding:9px;text-decoration:none">▶ Abrir ${esc(nombre)} en YouTube (si no se ve aquí)</a>`;
-  $('#modal').classList.add('on');
+function marcarCanal(){ $$('#livelist .live').forEach(b=>{ const si=b.dataset.canal===canalAbierto; b.classList.toggle('on',si); b.setAttribute('aria-pressed',si); }); }
+/* se ve al lado del muro, para cambiar de canal como en un televisor */
+function openLive(canal){
+  const c=ENVIVO.find(x=>x.canal===canal); if(!c) return;
+  const estaba=!!canalAbierto, o=byId[c.medio];
+  callarRadio(); canalAbierto=canal; marcarCanal();
+  $('#telePantalla').innerHTML=`<iframe class="vframe" src="https://www.youtube-nocookie.com/embed/live_stream?channel=${esc(canal)}&autoplay=1&rel=0&playsinline=1" title="${esc(c.nombre)} en vivo" allow="autoplay;encrypted-media;picture-in-picture;fullscreen" allowfullscreen playsinline></iframe>
+    <div class="tele-pie"><p><b>${esc(c.nombre)}</b><span class="lv-meta">${deDonde(c,o)}</span></p>
+    <p><a href="https://www.youtube.com/channel/${esc(canal)}/live" target="_blank" rel="noopener">Verlo en YouTube</a><button type="button" class="enlace" onclick="apagarTele()">Apagar</button></p></div>`;
+  // debajo, quién paga ese canal y qué titula el mismo medio en el idioma del canal; primero lo que otros también cuentan
+  const comun=x=>PORTADA.deEnlace&&PORTADA.deEnlace.has(x.link)?1:0;
+  const suyos=o?FEED.filter(x=>x.outlet===o.id&&idiomaDe(x)===c.lang).sort((x,y)=>comun(y)-comun(x)||(y.ts||0)-(x.ts||0)).slice(0,3):[];
+  $('#teleMas').innerHTML=(o&&o.dueno?`<p class="de-quien">Dueño: ${esc(o.dueno)}</p>`:'')+(suyos.length?`<h3>Qué está titulando ${esc(o.nombre)}</h3>`+suyos.map(x=>`<article class="renglon"><h4><a href="${enlace(x.link)}" target="_blank" rel="noopener">${esc(tituloDe(x))}</a></h4><p>${hora(x.ts)}</p></article>`).join(''):'');
+  $('#teleIzq').hidden=false; $('#tele').classList.add('on');
+  if(!estaba) window.scrollTo({top:0,behavior:'smooth'});       // al encender, la pantalla aparece arriba; al cambiar de canal nada se mueve
 }
+function apagarTele(){ if(!canalAbierto) return; canalAbierto=null; $('#telePantalla').innerHTML=''; $('#teleIzq').hidden=true; $('#tele').classList.remove('on'); marcarCanal(); }
 
 /* ============================================================
    VIDEO / SHORTS (YouTube RSS por canal)
@@ -1197,215 +966,300 @@ async function loadYT(outlet){
    (esta máquina y el robot en GitHub). Si el robot acaba de pasar y volvió sin
    videos, el problema es la fuente y se dice. Si no hay robot ni red, entonces sí
    puede ser la conexión. */
-function sinVideosHtml(ic){
+function sinVideosHtml(que){
   const esLaFuente = robotFresco() && !robotTraeVideos();
-  if(!esLaFuente) return '<div class="ic">'+ic+'</div><p>No pudimos cargar los videos ahora. Revisa tu conexión y vuelve a intentarlo.</p>';
-  return '<div class="ic">'+ic+'</div><p><b>YouTube no está entregando la lista de videos de sus canales.</b> '
-    +'No es tu conexión: el servicio del que salían dejó de responder. Prisma vuelve a preguntar cada 20 minutos y, '
-    +'cuando regrese, los videos aparecerán aquí solos.<br><br>Los canales en directo sí funcionan.</p>'
-    +'<div style="margin-top:10px"><button class="btn btn-negro btn-sm" onclick="switchTab(\'envivo\')">📺 Ver canales en directo</button></div>';
+  if(!esLaFuente) return vacio('No pudimos traer los '+que+' ahora. Revisa tu conexión y vuelve a abrir esta pestaña.');
+  return vacio('<b>YouTube no está entregando la lista de videos de sus canales.</b> No es tu conexión: el servicio del que salían dejó de responder. Prisma vuelve a preguntar varias veces al día y, cuando regrese, aparecerán aquí solos.')
+    +'<div class="empty"><button type="button" class="btn btn-negro btn-sm" onclick="switchTab(\'envivo\')">Ver los canales en vivo</button></div>';
+}
+/* Cuatro de cada diez videos que trae el robot están en inglés (medido el 25-dic-2026).
+   Un titular se traduce; un video, no: por eso salen los del idioma del lector y los
+   demás quedan a un toque. La misma preferencia vale para Video y para Shorts. */
+function porIdioma(lista,sel){
+  const mios=lista.filter(v=>!otroIdioma(v)), todos=ST.videos===''||!mios.length;
+  sel.innerHTML=`<option value="mio">En ${IDIOMAS[ST.lang]||'español'}</option><option value="">En todos los idiomas</option>`;
+  sel.value=todos?'':'mio'; sel.closest('.fgroup').hidden=!mios.length||mios.length===lista.length;
+  return todos?lista:mios;
 }
 async function buildVideos(single){
-  const grid=$('#videos'); grid.innerHTML='';
-  for(let i=0;i<6;i++) grid.appendChild(el('div','sk','<div class="a"></div><div class="b"><div class="l"></div><div class="l s"></div></div>'));
+  const grid=$('#videos'); if(!grid.children.length||single) esperar(grid,6,'v');
   await cargarRobot();
-  if(!robotTraeVideos()) await probeProxy();   // el sondeo de puentes solo hace falta si no hay robot
-  const outs=(single?[byId[single]]:CATALOGO.filter(o=>o.yt&&!ST.off.includes(o.id))).filter(Boolean);
-  const lists=await mapLimit(outs,5,loadYT);
-  let all=[]; lists.forEach(l=>{ if(l) all=all.concat(l); });
+  const suyos=robotTraeVideos()?ROBOT.videos:null, conVideo=o=>suyos?!!(suyos[o.id]&&suyos[o.id].length):!!o.yt;
+  // en el selector solo van los canales que tienen algo que mostrar
+  const fv=$('#fVideo'), antes=fv.value;
+  fv.innerHTML='<option value="">Todos</option>'+CATALOGO.filter(o=>conVideo(o)&&!ST.off.includes(o.id)).sort((a,b)=>a.nombre.localeCompare(b.nombre)).map(o=>`<option value="${o.id}">${esc(o.nombre)}</option>`).join('');
+  fv.value=single||antes; if(fv.selectedIndex<0) fv.value='';
+  let all=[];
+  if(suyos){          // ya los trajo el robot: salen de una vez
+    CATALOGO.forEach(o=>{ if(conVideo(o)&&(single?o.id===single:!ST.off.includes(o.id))) all=all.concat(suyos[o.id]); });
+  } else {
+    await probeProxy();
+    const outs=(single?[byId[single]]:CATALOGO.filter(o=>o.yt&&!ST.off.includes(o.id))).filter(Boolean);
+    (await mapLimit(outs,5,loadYT)).forEach(l=>{ if(l) all=all.concat(l); });
+  }
   all.sort((a,b)=>b.pub-a.pub);
+  if(single) $('#fVideoLang').closest('.fgroup').hidden=true;      // ese canal ya se escogió: sale entero
+  else all=porIdioma(all,$('#fVideoLang'));
   grid.innerHTML='';
-  if(!all.length){ grid.appendChild(el('div','empty',sinVideosHtml('🎬'))); return; }
-  all.slice(0,40).forEach(v=>grid.appendChild(vcard(v)));
+  if(!all.length){ grid.innerHTML= single&&suyos ? vacio('Ese canal no tiene videos recientes.') : sinVideosHtml('videos'); return; }
+  all.slice(0,48).forEach(v=>grid.appendChild(vcard(v)));
+}
+/* Los títulos de YouTube vienen vestidos para el buscador: etiquetas al final («#humor
+   #parati»), dibujitos y la firma del canal. Se les quita eso y nada más: las palabras
+   quedan como las escribió el medio. Ojo con «Nuevos quemados en #Antioquia»: ahí la
+   etiqueta es parte de la frase, y se le quita solo el numeral. */
+const ETIQUETA_SUELTA=/(\s*#(shorts?|news|noticias|viral|fyp|parati|sigueme|humor|\w*news))+$/i;
+const DEJA_COLGANDO=/(^|\s)(de|del|en|el|la|los|las|un|una|a|al|con|por|para|sobre|y|o|of|in|the|and|to|for|at|on|with|from)$/i;
+const FIRMA=/\s*[|•·ー]\s*(dw news|dw espa[ñn]ol|citytv|france 24( \w+)?|nhk world.*|rtve( noticias)?|euronews( \w+)?|watch)$/i;
+function tituloVideo(v,o){
+  let t=HISTORIAS.sinDibujitos(v.title).replace(ETIQUETA_SUELTA,'');
+  t=t.replace(/(\s*#\p{L}[\p{L}\p{N}_]*)+$/u,(m,_,i)=>DEJA_COLGANDO.test(t.slice(0,i))?m:'').replace(/#(?=\p{L})/gu,'').replace(/\s*[|•·]$/,'').trim().replace(FIRMA,'');
+  return HISTORIAS.titularLimpio(t,o)||t||v.title;
 }
 function vcard(v){
-  const o=byId[v.outlet]; const c=el('div','vcard');
-  c.innerHTML=`<div class="vth" style="background-image:url('${esc(v.img)}')"><div class="play">▶</div></div>
-    <div class="vb"><div class="vt">${esc(v.title)}</div><div class="vs">${biasBadge(o)} ${esc(o.nombre)} · ${timeAgo(v.pub)}</div></div>`;
-  c.addEventListener('click',()=>openVideo(v.vid,false));
+  const o=byId[v.outlet]; const c=el('button','vcard'); c.type='button';
+  c.innerHTML=`<span class="vth"><img src="${enlace(v.img)}" alt="" loading="lazy" decoding="async"><span class="play">${ico('video')}</span></span>
+    <span class="vb"><span class="vt">${esc(tituloVideo(v,o))}</span><span class="vs"><i class="r ${biasClass(o)}"></i>${esc(o.nombre)}${v.pub?', '+hace(v.pub):''}</span></span>`;
+  c.addEventListener('click',()=>openVideo(v.vid,false,tituloVideo(v,o)));
   return c;
 }
+/* Los Shorts de verdad, de la lista que YouTube guarda aparte. Hasta el 25-dic-2026
+   aquí salían los videos normales recortados a lo alto. */
 async function buildShorts(){
-  const rail=$('#shorts'), grid=$('#shortsGrid'); rail.innerHTML=''; grid.innerHTML='';
-  for(let i=0;i<5;i++){ const s=el('div','short'); s.style.background='#e9eaec'; rail.appendChild(s); }
+  const rail=$('#shorts'); esperar(rail,8,'alto');
   await cargarRobot();
-  if(!robotTraeVideos()) await probeProxy();
-  const outs=CATALOGO.filter(o=>o.yt&&!ST.off.includes(o.id));
-  const lists=await mapLimit(outs,5,loadYT);
-  let all=[]; lists.forEach(l=>{ if(l) all=all.concat(l); });
-  all.sort((a,b)=>b.pub-a.pub);
+  const all=porIdioma(((ROBOT&&ROBOT.shorts)||[]).filter(v=>!ST.off.includes(v.outlet)),$('#fShortLang'));
   rail.innerHTML='';
-  if(!all.length){ rail.innerHTML=''; grid.appendChild(el('div','empty',sinVideosHtml('⚡'))); return; }
-  all.slice(0,18).forEach(v=>{
-    const o=byId[v.outlet]; const s=el('div','short');
-    s.style.backgroundImage=`url('${esc(v.img)}')`;
-    s.innerHTML=`<div class="play">▶</div><div class="ov"><div class="st">${esc(v.title)}</div><div class="ss">${esc(o.nombre)}</div></div>`;
-    s.addEventListener('click',()=>openVideo(v.vid,true));
+  if(!all.length){ rail.innerHTML=sinVideosHtml('Shorts'); loaded.shorts=false; return; }
+  all.slice(0,60).forEach(v=>{
+    const o=byId[v.outlet], s=el('button','short'); s.type='button';
+    s.innerHTML=`<span class="sf"><img src="https://i.ytimg.com/vi/${esc(v.vid)}/oardefault.jpg" alt="" loading="lazy" decoding="async"></span><span class="st">${esc(tituloVideo(v,o))}</span><span class="vs"><i class="r ${biasClass(o)}"></i>${esc(o.nombre)}${v.pub?', '+hace(v.pub):''}</span>`;
+    /* si YouTube no tiene la foto vertical contesta «no existe» y manda de todas formas
+       un cuadro gris de 120 px: el navegador la da por buena, así que se mira el tamaño */
+    const im=s.querySelector('img'), otra='https://i.ytimg.com/vi/'+v.vid+'/hqdefault.jpg', cambia=()=>{ if(im.src!==otra) im.src=otra; };
+    im.addEventListener('error',cambia); im.addEventListener('load',()=>{ if(im.naturalWidth<=120) cambia(); });
+    s.addEventListener('click',()=>openVideo(v.vid,true,tituloVideo(v,o)));
     rail.appendChild(s);
   });
 }
-function openVideo(id,vertical){
-  const box=$('#modalBox'); box.className='box'+(vertical?' vert':'');
-  $('#modalInner').innerHTML=`<iframe class="vframe" src="https://www.youtube-nocookie.com/embed/${esc(id)}?autoplay=1&rel=0&playsinline=1" allow="autoplay;encrypted-media;picture-in-picture;fullscreen" allowfullscreen playsinline frameborder="0"></iframe>
-    <a href="https://www.youtube.com/watch?v=${esc(id)}" target="_blank" rel="noopener" style="display:block;text-align:center;background:#111;color:#fff;font-size:12.5px;font-weight:700;padding:9px;text-decoration:none">▶ Abrir en YouTube (si no se ve aquí)</a>`;
-  $('#modal').classList.add('on');
+function openVideo(id,vertical,titulo){
+  callarRadio();
+  abrirVentana(`<iframe class="vframe" src="https://www.youtube-nocookie.com/embed/${esc(id)}?autoplay=1&rel=0&playsinline=1" title="${esc(titulo||'Video')}" allow="autoplay;encrypted-media;picture-in-picture;fullscreen" allowfullscreen playsinline></iframe>
+    <p class="vpie"><a href="https://www.youtube.com/watch?v=${esc(id)}" target="_blank" rel="noopener">Verlo en YouTube</a></p>`,vertical?'vert':'');
 }
-function closeModal(){ $('#modal').classList.remove('on'); $('#modalInner').innerHTML=''; }
+/* Abrir una ventana deja un paso en el historial: en el teléfono, «atrás» cierra el
+   video en vez de sacar de la app. */
+function abrirVentana(html,clase){
+  const m=$('#modal'); $('#modalBox').className='box'+(clase?' '+clase:''); $('#modalInner').innerHTML=html;
+  if(!m.classList.contains('on')){ m._foco=document.activeElement; m.classList.add('on'); history.pushState(Object.assign({},history.state,{ventana:true}),''); }
+  $('#modalX').focus({preventScroll:true});
+}
+function closeModal(desdeAtras){
+  const m=$('#modal'); if(!m.classList.contains('on')) return;
+  m.classList.remove('on'); $('#modalInner').innerHTML='';
+  if(desdeAtras!==true&&history.state&&history.state.ventana) history.back();
+  if(m._foco&&m._foco.focus) m._foco.focus({preventScroll:true});
+}
+function abrirMedio(id){ const o=byId[id]; if(!o) return; abrirVentana('<div class="ficha"></div>','papel'); const c=channelCard(o,true); const d=c.querySelector('details'); if(d) d.open=true; $('#modalInner .ficha').appendChild(c); }
 
 /* ============================================================
    RADIO (radio-browser)
    ============================================================ */
-const RB='https://de1.api.radio-browser.info';
-let curStation=null;
+const RB=['de1','de2','fi1'].map(s=>'https://'+s+'.api.radio-browser.info/json/stations/search?hidebroken=true&order=clickcount&reverse=true&limit=100&');
+let curStation=null, radioVez=0;
+/* el directorio lo llena la gente, y le escribe al nombre la frecuencia, las siglas,
+   la dueña y la ciudad: «Caracol Radio (Bogotá) - 100.9 FM / 810 AM - HJGL / HJCY -
+   PRISA Radio». Aquí queda el nombre con el que la gente la conoce */
+function nombreEmisora(s){
+  const partes=String(s.name||'').replace(/^[\s#_*.-]+/,'').split(/\s+[-–|]\s+|\s*\|\s*/).map(p=>p.trim()).filter(Boolean);
+  let n=partes.find(p=>!/^[A-Z]{2,4}[A-Z0-9]{0,4}$/.test(p)||/^[A-Z]{3}$/.test(p)&&partes.length===1)||partes[0]||'Emisora';
+  n=n.replace(/\([^)]*(\d|[kM]hz|mp3|aac|hls|kbps)[^)]*\)?/ig,'').replace(/\b(mp3|aac\+?|hls|hd|\d+\s?k(bps)?)\b/ig,'').replace(/\s+(en vivo|online|en directo|live)$/i,'').replace(/\s{2,}/g,' ').replace(/[\s,:;-]+$/,'').trim();
+  if(n.length>9&&n===n.toUpperCase()&&/[A-Z]{4}/.test(n)) n=n.toLowerCase().replace(/(^|[\s(])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase()).replace(/\s(De|Del|La|Las|Los|El|Y|En)(?=\s)/g,m=>m.toLowerCase());
+  return n?n[0].toUpperCase()+n.slice(1):'Emisora';
+}
+const TEMAS_RADIO=[[/deport|sport|soccer|f[uú]tbol/,'deportes'],[/econom|business|negocio/,'economía'],[/cultur/,'cultura'],[/politic|pol[ií]tica/,'política'],[/local|regional/,'lo local']];
+const MUSICA=/\b(hits?|pop|rock|dance|reggaeton|cumbia|vallenat\w*|salsa|merengue|rom[aá]ntic\w*|baladas?|rancheras?|tropical|crossover|adult contemporary|classic|19[5-9]0s|2000s|charts|jazz|electr[oó]nica|cristian\w*|christian|cat[oó]lica|juvenil)\b/;
+let nombrePais=c=>c; try{ const d=new Intl.DisplayNames(['es'],{type:'region'}); nombrePais=c=>{ try{ return d.of(c); }catch(e){ return ''; } }; }catch(e){}
+const paisEmisora=s=>/^[A-Z]{2}$/.test(s.countrycode||'')?nombrePais(s.countrycode):(s.country||'');
+async function pedirEmisoras(consulta){
+  for(const base of RB){ try{ const r=await fetch(base+consulta,{headers:{'Accept':'application/json'}}); if(r.ok) return await r.json(); }catch(e){} }
+  return null;                                          // null no es «no hay»: es que no contestó nadie
+}
 async function buildRadio(){
-  const list=$('#radiolist'); list.innerHTML='';
-  for(let i=0;i<6;i++) list.appendChild(el('div','sk','<div class="b"><div class="l"></div><div class="l s"></div></div>'));
-  const pais=$('#fRadioPais').value, q=($('#qRadio').value||'').trim();
-  let url;
-  if(q) url=RB+'/json/stations/search?name='+enc(q)+'&limit=60&hidebroken=true&order=clickcount&reverse=true';
-  else if(pais) url=RB+'/json/stations/search?tag=news&country='+enc(pais)+'&limit=60&hidebroken=true&order=clickcount&reverse=true';
-  else url=RB+'/json/stations/bytag/news?limit=80&hidebroken=true&order=clickcount&reverse=true';
-  let arr=[];
-  try{ const r=await fetch(url,{headers:{'Accept':'application/json'}}); arr=await r.json(); }catch(e){}
-  // filtrar https + audio compatible iOS.
-  // OJO: aquí había un fallo. La expresión era /(mp3|aac|aacp|ogg|)/ y esa barra
-  // final suelta significa "o nada", así que aceptaba CUALQUIER códec —incluido
-  // wma, que el iPhone no reproduce— y el filtro no filtraba nada.
-  // Ahora: se aceptan los códecs que sí suenan, y también los que la emisora no
-  // declara (muchas dejan el campo vacío y funcionan; ahí se deja probar).
-  arr=(arr||[]).filter(s=>{
+  const yo=++radioVez, list=$('#radiolist'); esperar(list,8);
+  const donde=$('#fRadioPais').value, q=($('#qRadio').value||'').trim();
+  const lugar= donde==='es'?'language=spanish&':donde?'countrycode='+donde+'&':'';
+  /* la misma emisora está como «news» o como «noticias» según quién la inscribió */
+  const pedidos= q ? ['name='+enc(q)] : donde ? [lugar+'tag=noticias',lugar+'tag=news'] : ['tag=news'];
+  const res=await Promise.all(pedidos.map(pedirEmisoras));
+  if(yo!==radioVez) return;
+  const vistas=new Set(), arr=res.flatMap(r=>r||[]).filter(s=>{
+    // que suene en cualquier teléfono: con candado y en un formato que el iPhone entienda. El que no lo dice se deja probar
     const u=s.url_resolved||s.url||'', c=(s.codec||'').trim();
-    return u.startsWith('https') && (!c || /^unknown$/i.test(c) || /(mp3|aac|aacp|ogg|opus|vorbis)/i.test(c));
-  });
-  // dedupe por nombre
-  const seen=new Set(); arr=arr.filter(s=>{const k=(s.name||'').toLowerCase().trim(); if(!k||seen.has(k))return false; seen.add(k); return true;});
+    if(!u.startsWith('https')||(c&&!/^unknown$/i.test(c)&&!/(mp3|aac|ogg|opus|vorbis)/i.test(c))) return false;
+    // esta pestaña es de noticias: la que se inscribió con dos géneros de música o más es otra cosa
+    if(!q&&(s.tags||'').toLowerCase().split(',').filter(t=>MUSICA.test(t)).length>1) return false;
+    const k=sinTildes(nombreEmisora(s)).replace(/[^\p{L}\p{N}]/gu,'')+(s.countrycode||''); if(vistas.has(k)) return false; vistas.add(k); return true;
+  }).sort((a,b)=>(b.clickcount||0)-(a.clickcount||0));
   list.innerHTML='';
-  if(!arr.length){ list.appendChild(el('div','empty','<div class="ic">📻</div><p>No encontramos emisoras con ese filtro. Prueba otro país o busca por nombre.</p>')); return; }
+  if(!arr.length){
+    list.innerHTML= res.every(r=>!r) ? vacio('El directorio de emisoras no contestó. Revisa tu conexión.')+'<div class="empty"><button type="button" class="btn btn-ghost btn-sm" onclick="buildRadio()">Volver a intentar</button></div>'
+      : vacio('No encontramos emisoras así. Prueba con otro país o busca por nombre.');
+    return;
+  }
   arr.slice(0,60).forEach(s=>list.appendChild(rcard(s)));
 }
 function rcard(s){
-  const c=el('div','rstat'); c.dataset.url=s.url_resolved||s.url;
-  const fav=s.favicon&&/^https/.test(s.favicon)?`style="background-image:url('${esc(s.favicon)}')"`:'';
-  c.innerHTML=`<div class="ricon" ${fav}>${fav?'':'📻'}</div>
-    <div style="min-width:0"><div class="rnm">${esc(s.name||'Emisora')}</div>
-    <div class="rmeta">${esc(s.country||'')}${s.tags?' · '+esc((s.tags||'').split(',').slice(0,2).join(', ')):''}</div></div>`;
+  const c=el('button','rstat'); c.type='button'; c.dataset.url=s.url_resolved||s.url;
+  const t=(s.tags||'').toLowerCase(), temas=TEMAS_RADIO.filter(([re])=>re.test(t)).map(x=>x[1]).slice(0,2);
+  c.innerHTML=`<span class="ricon">${ico('radio')}${/^https:/.test(s.favicon||'')?`<img${/blanc|white/i.test(s.favicon)?' class="claro"':''} src="${esc(s.favicon)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`:''}</span>
+    <span class="rtxt"><span class="rnm">${esc(nombreEmisora(s))}</span><span class="rmeta">${esc([paisEmisora(s),temas.length?'también '+temas.join(' y '):''].filter(Boolean).join(', '))}</span></span>`;
+  const img=c.querySelector('img'); if(img){ img.addEventListener('error',()=>img.remove()); img.addEventListener('load',()=>{ if(img.naturalWidth<24) img.remove(); else img.classList.add('ya'); }); }
+  if(curStation&&(curStation.url_resolved||curStation.url)===c.dataset.url) c.classList.add('playing');
   c.addEventListener('click',()=>playRadio(s,c));
   return c;
 }
+function pintarRadio(suena){ const b=$('#rbToggle'); b.innerHTML=ico(suena?'pausa':'video'); b.setAttribute('aria-label',suena?'Pausar la radio':'Seguir oyendo la radio'); $('#rbState').textContent=suena?'Radio en directo':'En pausa'; }
 function playRadio(s,card){
   const audio=$('#audio'); const url=s.url_resolved||s.url;
   $$('.rstat.playing').forEach(x=>x.classList.remove('playing')); if(card)card.classList.add('playing');
-  audio.src=url; audio.play().catch(()=>toast('No se pudo reproducir esta emisora. Prueba otra.'));
-  curStation=s;
-  $('#rbName').textContent=s.name||'Emisora'; $('#rbToggle').textContent='⏸';
-  $('#radiobar').classList.add('on');
+  curStation=s; callarPantallas();
+  $('#rbName').textContent=nombreEmisora(s); pintarRadio(true);
+  $('#radiobar').classList.add('on'); document.body.classList.add('con-radio');
+  audio.src=url; audio.play().catch(e=>{ if(e&&e.name==='AbortError') return; pintarRadio(false); $('#rbState').textContent='No suena'; toast('Esta emisora no está sonando ahora. Prueba otra.'); });
   if('mediaSession' in navigator){
-    navigator.mediaSession.metadata=new MediaMetadata({title:s.name||'Emisora',artist:(s.country||'Radio en vivo'),album:'Prisma · Radio',artwork:s.favicon?[{src:s.favicon,sizes:'128x128'}]:[]});
-    navigator.mediaSession.setActionHandler('pause',()=>{audio.pause();$('#rbToggle').textContent='▶';});
-    navigator.mediaSession.setActionHandler('play',()=>{audio.play();$('#rbToggle').textContent='⏸';});
+    navigator.mediaSession.metadata=new MediaMetadata({title:nombreEmisora(s),artist:paisEmisora(s)||'Radio en vivo',album:'Prisma',artwork:s.favicon?[{src:s.favicon,sizes:'128x128'}]:[]});
+    navigator.mediaSession.setActionHandler('pause',()=>{audio.pause();pintarRadio(false);});
+    navigator.mediaSession.setActionHandler('play',()=>{audio.play();pintarRadio(true);});
   }
 }
-$('#rbToggle')&&$('#rbToggle').addEventListener('click',()=>{ const a=$('#audio'); if(a.paused){a.play();$('#rbToggle').textContent='⏸';}else{a.pause();$('#rbToggle').textContent='▶';} });
-$('#rbStop')&&$('#rbStop').addEventListener('click',()=>{ const a=$('#audio'); a.pause(); a.src=''; $('#radiobar').classList.remove('on'); $$('.rstat.playing').forEach(x=>x.classList.remove('playing')); });
+$('#rbToggle')&&$('#rbToggle').addEventListener('click',()=>{ const a=$('#audio'); if(a.paused){ callarPantallas(); a.play().catch(()=>{}); pintarRadio(true); } else { a.pause(); pintarRadio(false); } });
+$('#rbStop')&&$('#rbStop').addEventListener('click',()=>{ const a=$('#audio'); a.pause(); a.removeAttribute('src'); curStation=null; $('#radiobar').classList.remove('on'); document.body.classList.remove('con-radio'); $$('.rstat.playing').forEach(x=>x.classList.remove('playing')); });
 
 /* ============================================================
    CANALES (directorio con historia + medidor de sesgo)
    ============================================================ */
-function biasMeterHtml(o){
-  if(o.sesgo==='estatal'){
-    return `<div class="bstate">⚑ Medio estatal — financiado por ${esc(o.dueno||o.pais)}</div>
-      <div class="bsrc">Los medios estatales reflejan, en distinto grado, la posición de su gobierno. Fuente: ${esc(o.fuente||'—')}.</div>`;
-  }
-  const pct=Math.max(2,Math.min(98,((o.sesgo_num+3)/6)*100));
-  return `<div class="bmeter"><div class="btrack"><span class="mk" style="left:${pct}%"></span></div>
-    <div class="blabels"><span>Izquierda</span><span>Centro</span><span>Derecha</span></div></div>
-    <div class="bsrc">Clasificado como <b style="color:var(--negro)">${biasWord(o)}</b> · fuente: ${esc(o.fuente||'—')}${o.conf==='baja'?' · <i>sin consenso claro</i>':''}</div>`;
+/* la misma raya de la portada, sola: donde queda este medio */
+function biasMeterHtml(o,conEje){
+  const CRED={alta:'alta',media:'media',baja:'baja',mixta:'mixta'}, quien=clasificadoPor(o), estatal=o.sesgo==='estatal';
+  const donde= estatal
+    ? '<b>Medio estatal</b>: en distinto grado refleja la posición del gobierno que lo paga.'
+    : `<b>${biasWord(o)}</b>${quien.length&&o.conf==='baja'?', sin consenso claro entre quienes lo clasifican':''}.`;
+  return `<div class="bmeter">${espectroHtml([o.id])}${conEje?'<div class="eje"><span>Izquierda</span><span>Centro</span><span>Derecha</span><span class="eje-e">Estatal</span></div>':''}</div>
+    <p class="bsrc">${donde} Credibilidad <b>${CRED[o.cred||'mixta']||'mixta'}</b>. <span>${quien.length?'Según '+quien.join(' y ')+'.':estatal?'':'Lo estima Prisma: ningún clasificador internacional lo evalúa.'}</span></p>`;
 }
-/* bandera a partir del código ISO-3166 alfa-2 */
-function flagEmoji(cc){ if(!cc||cc.length!==2) return '🏳️'; return cc.toUpperCase().replace(/[A-Z]/g,c=>String.fromCodePoint(127462+c.charCodeAt(0)-65)); }
+/* Quién puso a cada medio en su lado. A casi la mitad no los evalúa nadie de afuera
+   (ningún clasificador internacional mira la prensa regional colombiana) y ahí el lado
+   es una estimación nuestra. Hasta el 25-dic-2026 esta pantalla decía que los 221
+   venían de clasificadores independientes, y no era cierto. */
+function clasificadoPor(o){
+  const f=sinTildes(o.fuente); if(!f||/^(sin|no) /.test(f)) return [];
+  // «MBFC (Right-Center…); sin clasificación formal de AllSides»: uno sí y el otro no
+  const dicen=f.split(/[;.] /).filter(x=>!/estimacion|\bsin (clasific|calific|ficha|fuente|pagina)|\bno (lo|la) clasific/.test(x)).join(' ');
+  return [[/allsides/,'AllSides'],[/mbfc|media bias/,'Media Bias/Fact Check'],[/ad fontes/,'Ad Fontes Media']].filter(([re])=>re.test(dicen)).map(x=>x[1]);
+}
+/* 151 fichas traen por historia una frase de molde («X es un medio de Colombia, fundado
+   en 1990. Pertenece a Y»), que repite lo que ya está dicho arriba y abajo de ella */
+const historiaPropia=o=>/^.{2,80}? es un medio de /.test(o.hist||'')?'':(o.hist||'');
 /* "seguir el dinero": propietario, país del dueño, grupo, financiación y conflictos de interés */
 function ownershipHtml(o){
   if(!o.grupo && !o.financ && !o.interes && !o.duenoPais) return '';
   const noInt = !o.interes || /sin (un )?conflicto|no se le documenta|no hay conflicto|sin conflicto de inter|sin interés notable|sin interes notable/i.test(o.interes||'');
-  const dueno=o.propietario||o.dueno||'';
-  const rows=[];
-  if(dueno)     rows.push(`<div class="own-row"><span class="own-ic">👤</span><div><b>Dueño:</b> ${esc(dueno)}</div></div>`);
-  if(o.duenoPais) rows.push(`<div class="own-row"><span class="own-ic">🌍</span><div><b>País del dueño:</b> ${flagEmoji(o.duenoPaisCode)} ${esc(o.duenoPais)}${o.duenoExtranjero?' <span class="chip-ext">capital extranjero</span>':''}${o.duenoPaisNota&&(o.duenoExtranjero||/mixto|varios|bolsa/i.test(o.duenoPaisNota))?' — '+esc(o.duenoPaisNota):''}</div></div>`);
-  if(o.grupo)   rows.push(`<div class="own-row"><span class="own-ic">🏢</span><div><b>Grupo económico:</b> ${esc(o.grupo)}</div></div>`);
-  if(o.financ)  rows.push(`<div class="own-row"><span class="own-ic">💰</span><div><b>Se financia con:</b> ${esc(o.financ)}</div></div>`);
-  if(o.interes) rows.push(`<div class="own-row ${noInt?'':'warn'}"><span class="own-ic">${noInt?'✅':'⚠️'}</span><div><b>Posibles intereses:</b> ${esc(o.interes)}</div></div>`);
-  const sum = '💵 ¿Quién está detrás? · seguir el dinero'+(noInt?'':' <span class="chip-int">interés</span>');
-  return `<details class="own"><summary>${sum}</summary><div class="own-body">${rows.join('')}${o.fuenteProp?`<div class="own-src">Fuente de la propiedad: ${esc(o.fuenteProp)}</div>`:''}</div></details>`;
+  const dueno=o.propietario||o.dueno||'', filas=[];
+  const f=(t,d,c)=>filas.push(`<div class="own-row${c?' '+c:''}"><dt>${t}</dt><dd>${d}</dd></div>`);
+  if(dueno) f('Dueño',esc(dueno));
+  if(o.duenoPais) f('País del dueño',esc(o.duenoPais)+(o.duenoExtranjero?', capital extranjero':'')+(o.duenoPaisNota&&(o.duenoExtranjero||/mixto|varios|bolsa/i.test(o.duenoPaisNota))?'. '+esc(o.duenoPaisNota):''));
+  if(o.grupo) f('Grupo económico',esc(o.grupo));
+  if(o.financ) f('Vive de',esc(o.financ));
+  if(o.interes) f('Posibles intereses',esc(o.interes),noInt?'':'ojo');
+  return `<details class="own"><summary>Quién está detrás</summary><dl class="own-body">${filas.join('')}</dl>${o.fuenteProp?`<p class="own-src">Fuente: ${esc(o.fuenteProp.replace(/\.+$/,''))}.</p>`:''}</details>`;
 }
-function channelCard(o){
-  const c=el('div','chan'); c.dataset.b=biasClass(o);
-  const links=[`<a href="${esc(o.sitio)}" target="_blank" rel="noopener">🌐 Sitio</a>`];
-  if(o.yt) links.push(`<a href="https://www.youtube.com/channel/${esc(o.yt)}" target="_blank" rel="noopener">▶ YouTube</a>`);
-  links.push(`<button class="verport" style="all:unset;cursor:pointer;font-size:11.5px;font-weight:800;padding:6px 10px;border-radius:8px;border:1.5px solid var(--linea)">📰 Ver sus noticias</button>`);
-  c.innerHTML=`<div class="chan-h"><div><div class="nm">${esc(o.nombre)}</div>
-      <div class="meta">${esc(o.pais)} · fundado ${esc(o.fundado||'—')}${o.duenoPais?` · dueño ${flagEmoji(o.duenoPaisCode)} ${esc(o.duenoPais)}${o.duenoExtranjero?' <span class="chip-ext">extranjero</span>':''}`:(o.dueno?` · ${esc(o.dueno)}`:'')}</div></div>
-      <span class="cred ${esc(o.cred||'mixta')}">${({alta:'Cred. alta',media:'Cred. media',baja:'Cred. baja',mixta:'Cred. mixta'})[o.cred||'mixta']}</span></div>
-    ${biasMeterHtml(o)}
-    <div class="hist">${esc(o.hist||'')}</div>
+/* El catálogo trae el año de muchas formas: «1983», «1960-06-15», «c. 2006», «sin dato» o
+   un párrafo entero. En la ficha se leía «Colombia, desde sin dato». */
+const anoDe=o=>+(/\b\d{4}\b/.exec(o.fundado||'')||[0])[0];
+const desdeCuando=o=>anoDe(o)?(/^c\./.test(o.fundado)?', desde cerca de ':', desde ')+anoDe(o):'';
+function channelCard(o,conEje){
+  const c=el('article','chan'), hist=historiaPropia(o);
+  c.innerHTML=`<header class="chan-h"><h3 class="nm">${esc(o.nombre)}</h3><p class="meta">${esc(o.pais)}${desdeCuando(o)}</p>${o.dueno?`<p class="de-quien">Dueño: ${esc(o.dueno)}</p>`:''}</header>
+    ${biasMeterHtml(o,conEje)}
+    ${hist?`<p class="hist">${esc(hist)}</p>`:''}
     ${ownershipHtml(o)}
-    <div class="chan-links">${links.join('')}</div>`;
-  c.querySelector('.verport').addEventListener('click',()=>{ ST.reg='todas'; ST.bias='all'; ST.off=CATALOGO.filter(x=>x.id!==o.id).map(x=>x.id); save(); syncSettingsUI(); switchTab('portada'); buildFeed(); toast('Mostrando solo '+o.nombre+' · quítalo en Ajustes › Fuentes'); });
+    <p class="chan-links"><button type="button" class="enlace verport">Ver sus titulares</button><a href="${enlace(o.sitio)}" target="_blank" rel="noopener">Su sitio</a>${o.yt?`<a href="https://www.youtube.com/channel/${esc(o.yt)}" target="_blank" rel="noopener">Su canal de YouTube</a>`:''}</p>`;
+  c.querySelector('.verport').addEventListener('click',()=>verSolo(o.id));
   return c;
 }
+/* Los 221 en una sola tira, de izquierda a derecha. Es lo primero que hay que saber
+   de una lista de medios: para dónde carga. Si carga, se dice. */
+function pintarBalanza(){
+  const caja=$('#balanza'); if(!caja||caja._hecha) return; caja._hecha=true;
+  const n=cuentaLados(CATALOGO.map(o=>o.id));
+  const ord=CATALOGO.slice().sort((a,b)=>(a.sesgo==='estatal')-(b.sesgo==='estatal')||(a.sesgo_num||0)-(b.sesgo_num||0)||a.nombre.localeCompare(b.nombre));
+  caja.innerHTML=ord.map(o=>`<i class="${biasClass(o)}" data-medio="${o.id}" title="${esc(o.nombre)}, ${esc(o.pais)}"></i>`).join('');
+  const mas=Math.max(n.izq,n.der), menos=Math.min(n.izq,n.der);
+  const carga= mas>menos*1.1 ? ` La lista carga hacia la ${n.izq>n.der?'izquierda':'derecha'}: tenlo en cuenta cuando una historia tenga más rayas de ese lado.` : '';
+  const deAfuera=CATALOGO.filter(o=>clasificadoPor(o).length).length;
+  $('#saberTxt').textContent=`A ${deAfuera} de los ${CATALOGO.length} medios los evalúan clasificadores independientes: AllSides, Media Bias/Fact Check o Ad Fontes Media. A los otros ${CATALOGO.length-deAfuera}, casi todos de Colombia y América Latina, no los mira ninguno: su lado y su credibilidad los estimó Prisma por su dueño, su historia y su línea editorial. La ficha de cada uno dice cuál es el caso.`;
+  $('#balanzaTxt').textContent=`Son ${CATALOGO.length}: ${n.izq} de izquierda, ${n.centro} de centro, ${n.der} de derecha y ${n.estatal} estatales.${carga}`;
+}
 function buildChannels(){
+  pintarBalanza();
   const grid=$('#channels'); grid.innerHTML='';
-  const q=($('#qChan').value||'').trim().toLowerCase(), fb=$('#fChanBias').value, sort=$('#fChanSort').value;
-  let list=CATALOGO.filter(o=> (fb==='all'||biasClass(o)===fb) && (!q||o.nombre.toLowerCase().includes(q)||o.pais.toLowerCase().includes(q)));
-  if(sort==='bias') list.sort((a,b)=>a.sesgo_num-b.sesgo_num);
+  const q=sinTildes(($('#qChan').value||'').trim()), fb=$('#fChanBias').value, sort=$('#fChanSort').value;
+  let list=CATALOGO.filter(o=> (fb==='all'||biasClass(o)===fb) && (!q||sinTildes(o.nombre+' '+o.pais+' '+(o.duenoPais||'')+' '+(o.dueno||'')+' '+(o.propietario||'')+' '+(o.grupo||'')).includes(q)));
+  if(sort==='bias') list.sort((a,b)=>(a.sesgo==='estatal')-(b.sesgo==='estatal')||a.sesgo_num-b.sesgo_num||a.nombre.localeCompare(b.nombre));
   else if(sort==='name') list.sort((a,b)=>a.nombre.localeCompare(b.nombre));
   else if(sort==='country') list.sort((a,b)=>a.pais.localeCompare(b.pais)||a.sesgo_num-b.sesgo_num);
   else if(sort==='duenopais') list.sort((a,b)=>(a.duenoPais||'zzz').localeCompare(b.duenoPais||'zzz')||a.nombre.localeCompare(b.nombre));
-  else if(sort==='year') list.sort((a,b)=>(parseInt(a.fundado)||9999)-(parseInt(b.fundado)||9999));
-  if(!list.length){ grid.appendChild(el('div','empty','<div class="ic">🧭</div><p>Ningún canal coincide con la búsqueda.</p>')); return; }
-  list.forEach(o=>grid.appendChild(channelCard(o)));
+  else if(sort==='year') list.sort((a,b)=>(anoDe(a)||9999)-(anoDe(b)||9999));
+  if(!list.length){ grid.innerHTML=vacio('Ningún medio coincide con esa búsqueda.'); return; }
+  /* 221 fichas de una vez traban un teléfono: van por tandas, al ir bajando */
+  let i=0; const tanda=()=>{ list.slice(i,i+=24).forEach(o=>grid.appendChild(channelCard(o))); if(i<list.length){ const m=el('button','btn btn-ghost mas-medios','Ver más medios'); m.type='button'; m.addEventListener('click',()=>{ m.remove(); tanda(); }); grid.appendChild(m); } };
+  tanda();
 }
-function openChannel(id){ switchTab('canales'); $('#qChan').value=byId[id].nombre; buildChannels(); window.scrollTo({top:0,behavior:'smooth'}); }
 
 /* ============================================================
    PRISMA · contenido propio (resumen IA, espectro, eventos)
    ============================================================ */
-let EVENTOS=[
-  {nombre:'Colombia Tech Week 2026',fecha:'10-16 ago 2026',iso:'2026-08-10',ciudad:'Bogotá',pais:'Colombia',tipo:'networking',desc:'Semana del ecosistema tech colombiano que conecta a fundadores, inversores y startups en decenas de eventos simultáneos por toda la ciudad.',url:'https://colombiatechweek.co/',online:false},
-  {nombre:'Gamescom 2026',fecha:'26-30 ago 2026',iso:'2026-08-26',ciudad:'Colonia',pais:'Alemania',tipo:'gaming',desc:'La mayor feria mundial de videojuegos; su Opening Night Live (25 ago) marca los grandes anuncios de la industria antes de Navidad.',url:'https://www.gamescom.global/en',online:true},
-  {nombre:'Platzi Conf Bogotá 2026',fecha:'29 ago 2026',iso:'2026-08-29',ciudad:'Bogotá',pais:'Colombia',tipo:'tech',desc:'Encuentro anual de la comunidad Platzi con charlas de innovación tecnológica y un Demo Day de startups de LatAm; presencial en Ágora y con streaming mundial.',url:'https://platzi.com/conf/',online:true},
-  {nombre:'LEAP 2026',fecha:'31 ago - 3 sep 2026',iso:'2026-08-31',ciudad:'Riad',pais:'Arabia Saudita',tipo:'summit',desc:'El megaevento tecnologico de Vision 2030 que mueve miles de millones en IA, cloud y fintech y atrae a fundadores de todo el mundo.',url:'https://onegiantleap.com/',online:false},
-  {nombre:'ANDICOM 2026',fecha:'2-4 sep 2026',iso:'2026-09-02',ciudad:'Cartagena',pais:'Colombia',tipo:'tech',desc:'El congreso internacional de TIC más importante de Colombia (CINTEL), centrado en el poder de la IA y con la Unión Europea como invitada de honor.',url:'https://andicom.co/',online:false},
-  {nombre:'IFA Berlin 2026',fecha:'4-8 sep 2026',iso:'2026-09-04',ciudad:'Berlin',pais:'Alemania',tipo:'tech',desc:'La feria de electronica de consumo mas importante de Europa, con ~1.900 expositores y lanzamientos de gadgets, hogar inteligente e IA.',url:'https://www.ifa-berlin.com/',online:false},
-  {nombre:'Tokyo Game Show 2026',fecha:'17-21 sep 2026',iso:'2026-09-17',ciudad:'Chiba (Tokio)',pais:'Japon',tipo:'gaming',desc:'El mayor evento de videojuegos de Asia celebra su 30 aniversario con 5 dias en Makuhari Messe; escaparate clave de estudios asiaticos.',url:'https://tgs.cesa.or.jp/',online:true},
-  {nombre:'Nerdearla Argentina 2026',fecha:'22-26 sep 2026',iso:'2026-09-22',ciudad:'Buenos Aires',pais:'Argentina',tipo:'tech',desc:'El evento gratuito de tecnología, open source y ciencia más grande de habla hispana; formato híbrido con días virtuales y presencial en el Konex.',url:'https://nerdearla.com/argentina/2026/',online:true},
-  {nombre:'TechCrunch Disrupt 2026',fecha:'13-15 oct 2026',iso:'2026-10-13',ciudad:'San Francisco',pais:'Estados Unidos',tipo:'startup',desc:'La cita de referencia de startups y venture capital en Silicon Valley, con el concurso Startup Battlefield y contacto directo con inversores.',url:'https://techcrunch.com/events/techcrunch-disrupt/',online:false},
-  {nombre:'Colombia 4.0',fecha:'30-31 oct 2026',iso:'2026-10-30',ciudad:'Bogotá',pais:'Colombia',tipo:'tech',desc:'Festival de MinTIC sobre ecosistemas digitales e industrias creativas que cierra su gira nacional en Corferias; entrada gratuita con charlas y talleres.',url:'https://www.mintic.gov.co/',online:false},
-  {nombre:'Web Summit Lisboa 2026',fecha:'9-12 nov 2026',iso:'2026-11-09',ciudad:'Lisboa',pais:'Portugal',tipo:'summit',desc:'La mayor conferencia tech de Europa, punto de conexión global para fundadores e inversores; relevante como paso previo a su edición de Río en LatAm.',url:'https://websummit.com/',online:false},
-  {nombre:'COP31 - Cumbre Climática de la ONU',fecha:'9-20 nov 2026',iso:'2026-11-09',ciudad:'Antalya',pais:'Turquía',tipo:'summit',desc:'La cumbre climática anual de la ONU que reúne a casi 200 países; gran foro de conexión global con transmisión y sesiones abiertas en línea.',url:'https://unfccc.int/cop31',online:true},
-  {nombre:'NASA Space Apps Challenge 2026',fecha:'14-15 nov 2026',iso:'2026-11-14',ciudad:'Global (sedes locales en LatAm)',pais:'Internacional',tipo:'ciencia',desc:'El mayor hackathon del mundo: en un fin de semana equipos usan datos de la NASA en cientos de sedes locales (México, Colombia, Argentina...) y en línea.',url:'https://www.spaceappschallenge.org/',online:true},
-  {nombre:'Slush 2026',fecha:'18-19 nov 2026',iso:'2026-11-18',ciudad:'Helsinki',pais:'Finlandia',tipo:'startup',desc:'El evento europeo mas centrado en fundadores: ~12.000 emprendedores e inversores conectando para levantar capital y escalar globalmente.',url:'https://slush.org/',online:false},
-  {nombre:'Nerdearla México 2026',fecha:'18-20 nov 2026',iso:'2026-11-18',ciudad:'Ciudad de México',pais:'México',tipo:'tech',desc:'Edición mexicana del mayor evento gratuito de tecnología en español; charlas, talleres y networking presencial (Expo Reforma) y por streaming.',url:'https://nerdearla.mx/',online:true},
-  {nombre:'GITEX Global 2026',fecha:'7-11 dic 2026',iso:'2026-12-07',ciudad:'Dubái',pais:'Emiratos Árabes Unidos',tipo:'tech',desc:'Una de las mayores ferias tech del mundo (200.000+ asistentes de 180 países), estratégica para hacer negocios y conexiones internacionales.',url:'https://www.gitex.com/',online:false},
-  {nombre:'The Game Awards 2026',fecha:'10 dic 2026',iso:'2026-12-10',ciudad:'Los Angeles',pais:'Estados Unidos',tipo:'gaming',desc:'La gala anual que premia lo mejor del videojuego y estrena grandes traileres mundiales; transmitida en vivo desde el Peacock Theater.',url:'https://thegameawards.com/',online:true},
-  {nombre:'CES 2027',fecha:'6-9 ene 2027',iso:'2027-01-06',ciudad:'Las Vegas',pais:'Estados Unidos',tipo:'tech',desc:'La feria de electrónica de consumo e innovación más influyente del mundo, donde se marcan las tendencias tech del año.',url:'https://www.ces.tech/',online:false},
-  {nombre:'Foro Económico Mundial (Davos) 2027',fecha:'18-22 ene 2027',iso:'2027-01-18',ciudad:'Davos',pais:'Suiza',tipo:'summit',desc:'La cumbre global que reúne a líderes políticos, empresariales y sociales; muchas sesiones se transmiten en vivo para el público.',url:'https://www.weforum.org/meetings/',online:true},
-  {nombre:'Web Summit Qatar 2027',fecha:'31 ene - 3 feb 2027',iso:'2027-01-31',ciudad:'Doha',pais:'Qatar',tipo:'summit',desc:'Extensión en Oriente Medio de Web Summit; hub de startups e inversores que conecta ecosistemas de tres continentes.',url:'https://qatar.websummit.com/',online:false},
-  {nombre:'LEAP 2027',fecha:'3-6 feb 2027',iso:'2027-02-03',ciudad:'Riad',pais:'Arabia Saudita',tipo:'summit',desc:'Edicion 2027 del gran evento tecnologico saudi en el Riyadh Front, con foco en IA, ciberseguridad y gobierno digital.',url:'https://onegiantleap.com/',online:false},
-  {nombre:'MWC Barcelona 2027',fecha:'1-4 mar 2027',iso:'2027-03-01',ciudad:'Barcelona',pais:'España',tipo:'tech',desc:'El mayor congreso mundial de telecomunicaciones y móvil, con 100.000+ asistentes; cita clave del calendario tech en español.',url:'https://www.mwcbarcelona.com/',online:false},
-  {nombre:'GDC 2027',fecha:'1-5 mar 2027',iso:'2027-03-01',ciudad:'San Francisco',pais:'Estados Unidos',tipo:'gaming',desc:'La Game Developers Conference, el evento profesional de referencia para desarrolladores de videojuegos y sus tecnologias.',url:'https://gdconf.com/',online:false},
-  {nombre:'4YFN (Four Years From Now) 2027',fecha:'1-4 mar 2027',iso:'2027-03-01',ciudad:'Barcelona',pais:'España',tipo:'startup',desc:'La feria de startups dentro del MWC que conecta emprendedores, inversores y corporaciones; puerta de entrada para founders de LatAm en Europa.',url:'https://www.4yfn.com/',online:false},
-  {nombre:'NVIDIA GTC 2027',fecha:'15-18 mar 2027',iso:'2027-03-15',ciudad:'San Jose (California)',pais:'Estados Unidos',tipo:'ia',desc:'La conferencia estrella de NVIDIA sobre computo de IA; el keynote de Jensen Huang fija el rumbo de GPUs y modelos, con acceso virtual.',url:'https://www.nvidia.com/gtc/',online:true},
-  {nombre:'SXSW 2027',fecha:'15-21 mar 2027',iso:'2027-03-15',ciudad:'Austin',pais:'Estados Unidos',tipo:'cultura',desc:'Festival que cruza tecnologia, startups, cine y musica; punto de encuentro cultural donde surgen tendencias e ideas emergentes.',url:'https://www.sxsw.com/',online:false},
-  {nombre:'Nerdearla Chile 2027',fecha:'14-16 abr 2027',iso:'2027-04-14',ciudad:'Santiago',pais:'Chile',tipo:'tech',desc:'Edición chilena del evento gratuito de tecnología y open source en español, en el Centro GAM; híbrido con streaming mundial.',url:'https://nerdearla.com/',online:true},
-  {nombre:'Talent Land México 2027',fecha:'27-29 abr 2027',iso:'2027-04-27',ciudad:'Ciudad de México',pais:'México',tipo:'tech',desc:'Macroevento tipo campus (Talent Land) enfocado en IA que reúne a miles de jóvenes talentos, empresas y comunidades; nueva sede en Expo Santa Fe.',url:'https://talent-land.mx/',online:false},
-  {nombre:'Google I/O 2027',fecha:'~12-14 may 2027 (estimado)',iso:'2027-05-12',ciudad:'Mountain View',pais:'Estados Unidos',tipo:'ia',desc:'La conferencia anual de desarrolladores de Google, escaparate de Android, Gemini e IA; fechas aun sin confirmacion oficial.',url:'https://io.google/',online:true},
-  {nombre:'Web Summit Vancouver 2027',fecha:'25-28 may 2027',iso:'2027-05-25',ciudad:'Vancouver',pais:'Canada',tipo:'summit',desc:'El heredero norteamericano de Collision, ahora bajo la marca Web Summit; gran cita de startups e inversores en la costa oeste.',url:'https://vancouver.websummit.com/',online:false},
-  {nombre:'Computex 2027',fecha:'1-4 jun 2027',iso:'2027-06-01',ciudad:'Taipei',pais:'Taiwan',tipo:'tech',desc:'La mayor feria de hardware y computo de Asia, epicentro de chips e IA con Nvidia, AMD e Intel; edicion 2027 en el Taipei Nangang Exhibition Center.',url:'https://www.computextaipei.com.tw/',online:true},
-  {nombre:'Apple WWDC 2027',fecha:'semana del 7 jun 2027 (esperado)',iso:'2027-06-07',ciudad:'Cupertino',pais:'Estados Unidos',tipo:'tech',desc:'La conferencia de desarrolladores de Apple donde se presentan iOS, macOS y novedades de IA; fecha esperada, aun sin anuncio oficial.',url:'https://developer.apple.com/wwdc/',online:true},
-  {nombre:'Web Summit Rio 2027',fecha:'14-17 jun 2027',iso:'2027-06-14',ciudad:'Río de Janeiro',pais:'Brasil',tipo:'summit',desc:'La principal conferencia de tecnología de Sudamérica; el gran punto de conexión de la escena tech y de startups de toda LatAm.',url:'https://rio.websummit.com/',online:false},
-  {nombre:'VivaTech 2027',fecha:'16-19 jun 2027',iso:'2027-06-16',ciudad:'París',pais:'Francia',tipo:'tech',desc:'Uno de los mayores eventos de innovación y IA de Europa (200.000+ asistentes), con presencia de las grandes empresas y laboratorios de IA.',url:'https://vivatech.com/',online:false},
-  {nombre:'Nerdearla Madrid 2027',fecha:'4-6 nov 2027',iso:'2027-11-04',ciudad:'Madrid',pais:'España',tipo:'tech',desc:'Desembarco en España del mayor evento gratuito de tecnología en español (La Nave), conectando a la comunidad hispanohablante a ambos lados del Atlántico.',url:'https://nerdearla.com/',online:true}
-]; /*__EVENTOS__*/
+/* Se escribió a mano y buildAgenda esconde sola la que ya pasó. Al sumar una: la fecha
+   se lee en la página del evento, y si no la han anunciado se pone «sin confirmar». */
+const EVENTOS=[
+  {nombre:'CES 2027',fecha:'6-9 ene 2027',iso:'2027-01-06',ciudad:'Las Vegas',pais:'Estados Unidos',tipo:'tech',online:false,url:'https://www.ces.tech/',
+   desc:'La feria de electrónica de consumo más influyente del mundo: ahí se anuncia buena parte de lo que sale en el año.'},
+  {nombre:'Foro Económico Mundial 2027',fecha:'18-22 ene 2027',iso:'2027-01-18',ciudad:'Davos',pais:'Suiza',tipo:'summit',online:true,url:'https://www.weforum.org/meetings/',
+   desc:'Reúne a líderes políticos, empresariales y sociales. Muchas sesiones se transmiten en vivo para el público.'},
+  {nombre:'Web Summit Catar 2027',fecha:'31 ene - 3 feb 2027',iso:'2027-01-31',ciudad:'Doha',pais:'Catar',tipo:'summit',online:false,url:'https://qatar.websummit.com/',
+   desc:'La edición de Web Summit en Oriente Medio, con startups e inversionistas de tres continentes.'},
+  {nombre:'LEAP 2027',fecha:'3-6 feb 2027',iso:'2027-02-03',ciudad:'Riad',pais:'Arabia Saudita',tipo:'summit',online:false,url:'https://onegiantleap.com/',
+   desc:'El gran evento tecnológico saudí, con foco en inteligencia artificial, ciberseguridad y gobierno digital.'},
+  {nombre:'MWC Barcelona 2027',fecha:'1-4 mar 2027',iso:'2027-03-01',ciudad:'Barcelona',pais:'España',tipo:'tech',online:false,url:'https://www.mwcbarcelona.com/',
+   desc:'El mayor congreso mundial de telecomunicaciones y telefonía móvil, con más de 100.000 asistentes.'},
+  {nombre:'4YFN 2027',fecha:'1-4 mar 2027',iso:'2027-03-01',ciudad:'Barcelona',pais:'España',tipo:'startup',online:false,url:'https://www.4yfn.com/',
+   desc:'La feria de startups que va dentro del MWC: una puerta de entrada a Europa para emprendedores de América Latina.'},
+  {nombre:'GDC 2027',fecha:'1-5 mar 2027',iso:'2027-03-01',ciudad:'San Francisco',pais:'Estados Unidos',tipo:'gaming',online:false,url:'https://gdconf.com/',
+   desc:'La Game Developers Conference, el encuentro profesional de referencia para quienes hacen videojuegos.'},
+  {nombre:'NVIDIA GTC 2027',fecha:'15-18 mar 2027',iso:'2027-03-15',ciudad:'San José, California',pais:'Estados Unidos',tipo:'ia',online:true,url:'https://www.nvidia.com/gtc/',
+   desc:'La conferencia de NVIDIA sobre computación para inteligencia artificial. La presentación de Jensen Huang se puede ver en línea.'},
+  {nombre:'SXSW 2027',fecha:'15-21 mar 2027',iso:'2027-03-15',ciudad:'Austin',pais:'Estados Unidos',tipo:'cultura',online:false,url:'https://www.sxsw.com/',
+   desc:'Festival que cruza tecnología, startups, cine y música.'},
+  {nombre:'Nerdearla Chile 2027',fecha:'14-16 abr 2027',iso:'2027-04-14',ciudad:'Santiago',pais:'Chile',tipo:'tech',online:true,url:'https://nerdearla.com/',
+   desc:'Evento gratuito de tecnología y código abierto en español, en el Centro GAM y por internet.'},
+  {nombre:'Talent Land México 2027',fecha:'27-29 abr 2027',iso:'2027-04-27',ciudad:'Ciudad de México',pais:'México',tipo:'tech',online:false,url:'https://talent-land.mx/',
+   desc:'Reúne a miles de jóvenes, empresas y comunidades alrededor de la inteligencia artificial, en Expo Santa Fe.'},
+  {nombre:'Google I/O 2027',fecha:'12-14 may 2027, sin confirmar',iso:'2027-05-12',ciudad:'Mountain View',pais:'Estados Unidos',tipo:'ia',online:true,url:'https://io.google/',
+   desc:'La conferencia anual de Google para desarrolladores: Android, Gemini e inteligencia artificial.'},
+  {nombre:'Web Summit Vancouver 2027',fecha:'25-28 may 2027',iso:'2027-05-25',ciudad:'Vancouver',pais:'Canadá',tipo:'summit',online:false,url:'https://vancouver.websummit.com/',
+   desc:'La edición norteamericana de Web Summit, con startups e inversionistas en la costa oeste.'},
+  {nombre:'Computex 2027',fecha:'1-4 jun 2027',iso:'2027-06-01',ciudad:'Taipéi',pais:'Taiwán',tipo:'tech',online:true,url:'https://www.computextaipei.com.tw/',
+   desc:'La mayor feria de equipos y chips de Asia, con Nvidia, AMD e Intel.'},
+  {nombre:'Apple WWDC 2027',fecha:'semana del 7 jun 2027, sin confirmar',iso:'2027-06-07',ciudad:'Cupertino',pais:'Estados Unidos',tipo:'tech',online:true,url:'https://developer.apple.com/wwdc/',
+   desc:'La conferencia de Apple para desarrolladores, donde se presentan las versiones nuevas de iOS y macOS.'},
+  {nombre:'Web Summit Río 2027',fecha:'14-17 jun 2027',iso:'2027-06-14',ciudad:'Río de Janeiro',pais:'Brasil',tipo:'summit',online:false,url:'https://rio.websummit.com/',
+   desc:'La principal conferencia de tecnología y startups de Sudamérica.'},
+  {nombre:'VivaTech 2027',fecha:'16-19 jun 2027',iso:'2027-06-16',ciudad:'París',pais:'Francia',tipo:'tech',online:false,url:'https://vivatech.com/',
+   desc:'Uno de los mayores eventos de innovación de Europa, con más de 200.000 asistentes.'},
+  {nombre:'Nerdearla Madrid 2027',fecha:'4-6 nov 2027',iso:'2027-11-04',ciudad:'Madrid',pais:'España',tipo:'tech',online:true,url:'https://nerdearla.com/',
+   desc:'La edición española del mayor evento gratuito de tecnología en español, en La Nave y por internet.'}
+];
 /* markdown mínimo → HTML */
 function mdToHtml(t){
   const inl=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(?<!\*)\*(?!\*)(.+?)\*(?!\*)/g,'<i>$1</i>');
@@ -1418,17 +1272,17 @@ function mdToHtml(t){
   }
   if(ul) html+='</ul>'; return html;
 }
-function aiFootnote(n,m){ const d=new Date(); return `<div class="ai-foot">✨ Generado por IA a partir de ${n} titulares${m?(' de '+m+' medios'):''} · ${d.toLocaleString('es-CO',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'})}. Es un resumen automático, no una fuente: puede contener errores. Verifica en los medios originales.</div>`; }
-function nokeyHtml(){ return `<div class="nokey"><b>Necesitas tu clave de IA.</b> Estas funciones redactan texto con IA usando tu propia clave de Anthropic (se guarda solo en tu dispositivo). Ve a <b>Ajustes → Traducción y resúmenes con IA</b>, pega tu clave y vuelve. <div style="margin-top:10px"><button class="btn btn-negro btn-sm" onclick="switchTab('ajustes')">Ir a Ajustes →</button></div></div>`; }
+function aiFootnote(n,m){ const d=new Date(); return `<p class="letra">Lo escribió una IA con ${plural(n,'titular','titulares')}${m?(' de '+plural(m,'medio','medios')):''}, el ${d.toLocaleString('es-CO',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'})}. Es un resumen automático, no una fuente: puede equivocarse. Verifica en los medios originales.</p>`; }
+function nokeyHtml(){ return `<div class="nokey"><p><b>Hace falta tu clave de IA.</b> Este texto lo redacta una IA con tu propia clave de Anthropic, que se guarda solo en este aparato. Se pone en Ajustes, en «Inteligencia artificial».</p><button type="button" class="btn btn-negro btn-sm" onclick="switchTab('ajustes')">Ir a Ajustes</button></div>`; }
 async function aiComplete(system,user,maxTokens){
   const key=getKey(); if(!key) throw new Error('nokey');
   const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',
     headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-    body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:maxTokens||1000,system,messages:[{role:'user',content:user}]})});
+    body:JSON.stringify({model:MODELO_IA,max_tokens:maxTokens||1000,system,messages:[{role:'user',content:user}]})});
   const j=await r.json();
   if(j&&j.type==='error') throw new Error((j.error&&j.error.message)||'error de la API');
   if(j&&j.stop_reason==='refusal') throw new Error('la IA no pudo completar esta petición');
-  const t=j&&j.content&&j.content[0]&&j.content[0].text; if(!t) throw new Error('sin respuesta'); return t.trim();
+  const t=textoIA(j); if(!t) throw new Error('sin respuesta'); return t;
 }
 /* muestra equilibrada: tope por medio para que un editor de alto volumen no domine (clave para la neutralidad) */
 function balancedSample(perCap,max){ const per={}, out=[]; for(const a of (FEED||[])){ per[a.outlet]=(per[a.outlet]||0)+1; if(per[a.outlet]<=perCap){ out.push(a); if(out.length>=max) break; } } return out; }
@@ -1436,19 +1290,23 @@ function balancedSample(perCap,max){ const per={}, out=[]; for(const a of (FEED|
 async function buildResumen(){
   const box=$('#resumenOut');
   if(!getKey()){ box.innerHTML=nokeyHtml(); return; }
-  if(!FEED.length){ box.innerHTML='<div class="ai-loading">Cargando titulares…</div>'; await buildFeed(); }
-  const top=balancedSample(2,34);
-  if(!top.length){ box.innerHTML='<div class="nokey">No hay titulares cargados. Abre la <b>Portada</b> y vuelve.</div>'; return; }
+  if(!FEED.length){ box.innerHTML='<div class="ai-loading">Cargando los titulares</div>'; await buildFeed(); }
+  /* Las historias más contadas, con lo que dice cada lado; si no hay historias
+     armadas, una muestra pareja de titulares. Antes eran solo los 34 más nuevos, y
+     el resumen del día salía de lo que hubiera caído en la última hora. */
+  let top=[]; PORTADA.historias.slice(0,12).forEach(h=>titularesDelBloque(h).forEach(x=>top.push(x.a)));
+  if(top.length<12) top=balancedSample(2,34);
+  if(!top.length){ box.innerHTML=vacio('Todavía no hay titulares cargados. Espera un momento y vuelve a tocar «Escribir el resumen».'); return; }
   const items=top.map(a=>{ const o=byId[a.outlet]; return '- '+a.title+(o?(' — '+o.nombre+' ('+biasWord(o)+')'):''); }).join('\n');
-  box.innerHTML='<div class="ai-loading">Redactando un resumen neutral de '+top.length+' titulares…</div>';
+  box.innerHTML='<div class="ai-loading">Escribiendo el resumen con '+top.length+' titulares</div>';
   const system='Eres un editor de noticias imparcial y riguroso. Escribes SOLO a partir de los titulares que te dan, sin añadir hechos externos ni inventar. Separas los hechos de las opiniones. Español claro y neutral, sin adjetivos cargados. Nunca tomas partido político.';
   const user='Titulares reales de múltiples medios (con su medio y sesgo), de ahora mismo:\n\n'+items+'\n\nRedacta un RESUMEN NEUTRAL de lo más importante que ocurre en el mundo, en 6-9 viñetas breves agrupadas por tema (usa **negrita** para el tema al inicio de cada viñeta). Reglas: usa SOLO estos titulares; no inventes cifras ni hechos; si un titular es opinión o los medios discrepan, indícalo; sé conciso.';
   try{ const t=await aiComplete(system,user,1100);
-    box.innerHTML='<div style="margin-bottom:10px"><button class="btn btn-negro btn-sm" id="btnEscuchar">🔊 Escuchar</button></div><div class="ai-card">'+mdToHtml(t)+'</div>'+aiFootnote(top.length,new Set(top.map(a=>a.outlet)).size);
+    box.innerHTML='<div class="ai-card"><button type="button" class="btn btn-ghost btn-sm" id="btnEscuchar">Escuchar</button>'+mdToHtml(t)+'</div>'+aiFootnote(top.length,new Set(top.map(a=>a.outlet)).size);
     const plain=String(t).replace(/[*#>_`]/g,'').replace(/\n+/g,'. ');
     $('#btnEscuchar').addEventListener('click',e=>speakText(plain,e.currentTarget));
   }
-  catch(e){ box.innerHTML='<div class="nokey"><b>No se pudo generar.</b> '+esc(e.message==='nokey'?'Falta la clave de IA (Ajustes).':e.message)+'</div>'; }
+  catch(e){ box.innerHTML='<div class="nokey"><p><b>No se pudo escribir el resumen.</b> '+esc(e.message==='nokey'?'Falta la clave de IA en Ajustes.':e.message)+'</p></div>'; }
 }
 /* voz del navegador (gratis, sin clave): leer el resumen en voz alta */
 let _speaking=false;
@@ -1476,158 +1334,222 @@ function vozPara(lang){
 }
 function speakText(text,btn){
   if(!('speechSynthesis' in window)){ toast('Tu navegador no puede leer en voz alta'); return; }
-  if(_speaking){ speechSynthesis.cancel(); _speaking=false; if(btn)btn.innerHTML='🔊 Escuchar'; return; }
+  if(_speaking){ speechSynthesis.cancel(); _speaking=false; if(btn)btn.textContent='Escuchar'; return; }
   const u=new SpeechSynthesisUtterance(text); u.lang=(ST.lang==='es'?'es-ES':ST.lang); u.rate=1.02;
   const v=vozPara(ST.lang); if(v)u.voice=v;
-  u.onend=()=>{ _speaking=false; if(btn)btn.innerHTML='🔊 Escuchar'; };
-  u.onerror=()=>{ _speaking=false; if(btn)btn.innerHTML='🔊 Escuchar'; };
-  speechSynthesis.cancel(); speechSynthesis.speak(u); _speaking=true; if(btn)btn.innerHTML='⏸ Detener';
+  u.onend=()=>{ _speaking=false; if(btn)btn.textContent='Escuchar'; };
+  u.onerror=()=>{ _speaking=false; if(btn)btn.textContent='Escuchar'; };
+  speechSynthesis.cancel(); speechSynthesis.speak(u); _speaking=true; if(btn)btn.textContent='Detener';
 }
 /* --- El mismo hecho, muchas voces (espectro + IA) --- */
+/* un tema, y lo que titula cada lado. Se busca en TODOS los medios encendidos, sin
+   los filtros de la portada: comparar con la mitad escondida no es comparar */
 function vocesSpectrum(){
-  const q=($('#vocesQ').value||'').trim().toLowerCase();
-  const spec=$('#vocesSpectrum'); $('#vocesOut').innerHTML='';
-  if(!(FEED||[]).length){ spec.innerHTML='<div class="nokey">Abre la <b>Portada</b> para cargar titulares y vuelve.</div>'; return null; }
-  const list = q ? FEED.filter(a=>{ const o=byId[a.outlet]; return (a.title+' '+(a.desc||'')+' '+(o?o.nombre:'')).toLowerCase().includes(q); }) : balancedSample(4,180);
-  if(!list.length){ spec.innerHTML='<div class="empty"><div class="ic">🔀</div><p>Sin titulares sobre “'+esc(q)+'”. Prueba otro tema o actualiza la Portada.</p></div>'; return null; }
+  const spec=$('#vocesSpectrum'), escrito=($('#vocesQ').value||'').trim(), q=sinTildes(escrito).split(/\s+/).filter(Boolean); $('#vocesOut').innerHTML='';
+  if(!FEED.length){ spec.innerHTML=vacio('Los titulares todavía se están cargando. Espera un momento y vuelve a tocar «Comparar».'); return null; }
+  if(!q.length){ temasDeHoy(); return null; }
+  const list=FEED.filter(a=>cuadra(a,q));
+  if(!list.length){ spec.innerHTML=vacio('Ningún titular habla de «'+esc(escrito)+'» ahora mismo. Prueba con otra palabra.'); return null; }
   const groups={izq:[],centro:[],der:[]};
   list.forEach(a=>{ const o=byId[a.outlet]; if(!o)return; const c=biasClass(o); const b=(c==='izq'||c==='ci')?'izq':(c==='cd'||c==='der')?'der':'centro'; groups[b].push({a,o}); });
-  const col=(key,tit)=>{ const arr=groups[key].slice(0,7);
-    const its=arr.length? arr.map(x=>`<a class="spec-item" href="${esc(x.a.link)}" target="_blank" rel="noopener">${esc(x.a.title)}<span class="src">${esc(x.o.nombre)}${x.o.sesgo==='estatal'?' · estatal':''}</span></a>`).join('') : '<div class="spec-empty">Sin titulares de este lado</div>';
-    return `<div class="spec-col ${key}"><div class="spec-h">${tit}<span class="n">${groups[key].length}</span></div>${its}</div>`; };
-  spec.innerHTML='<div class="spectrum">'+col('izq','⬅️ Izquierda')+col('centro','⏺️ Centro')+col('der','Derecha ➡️')+'</div>';
-  return {q,groups};
+  const ids=[...new Set(list.map(a=>a.outlet))];
+  spec.innerHTML=`<p class="note">${plural(list.length,'titular','titulares')} de ${plural(ids.length,'medio','medios')} hablan de «${esc(escrito)}».</p>
+    ${espectroHtml(ids,{paso:1.1,grande:true})}${ejeHtml(cuentaLados(ids))}${ladosHtml(list,{tope:10})}`;
+  return {q:escrito,groups};
+}
+/* sin tema escrito: las historias que hoy sí cuentan los dos lados, listas para abrir */
+function temasDeHoy(){
+  const spec=$('#vocesSpectrum'), H=PORTADA.historias.filter(h=>h.lados.has('izq')&&h.lados.has('der')).slice(0,9);
+  if(!H.length){ spec.innerHTML=vacio('Escribe un tema arriba y verás qué titula cada lado.'); return; }
+  spec.innerHTML='<h3 class="arch-h">Hoy las cuentan los dos lados</h3><div class="rejilla"></div>';
+  H.forEach(h=>{ const f=filaHistoria(h); f.style.setProperty('--t','18px'); f.querySelector('.fila-t button').addEventListener('click',()=>switchTab('portada')); spec.lastChild.appendChild(f); });
 }
 async function buildVocesIA(){
+  if(!($('#vocesQ').value||'').trim()){ toast('Escribe primero el tema que quieres comparar'); $('#vocesQ').focus(); return; }
   const data=vocesSpectrum(); const out=$('#vocesOut'); if(!data) return;
   if(!getKey()){ out.innerHTML=nokeyHtml(); return; }
   const total=data.groups.izq.length+data.groups.centro.length+data.groups.der.length;
-  if(total<2){ out.innerHTML='<div class="nokey">Hacen falta más titulares sobre el tema para comparar. Actualiza la Portada o prueba otro tema.</div>'; return; }
+  if(total<2){ out.innerHTML='<div class="nokey"><p>Con un solo titular no hay nada que comparar. Prueba con otro tema.</p></div>'; return; }
   const fmt=g=>g.slice(0,7).map(x=>'- '+x.a.title+' ('+x.o.nombre+')').join('\n')||'(sin titulares de este lado)';
-  out.innerHTML='<div class="ai-loading">Comparando cómo lo cuentan los distintos medios…</div>';
+  out.innerHTML='<div class="ai-loading">Comparando cómo lo cuenta cada lado</div>';
   const system='Eres un analista de medios imparcial. Comparas coberturas SOLO a partir de los titulares dados, sin inventar. Distingues el hecho del encuadre/opinión. Español neutral. No tomas partido.';
-  const user='Tema: '+(data.q||'la actualidad de hoy')+'\n\nTitulares de medios de IZQUIERDA:\n'+fmt(data.groups.izq)+'\n\nTitulares de CENTRO:\n'+fmt(data.groups.centro)+'\n\nTitulares de DERECHA:\n'+fmt(data.groups.der)+'\n\nCon SOLO estos titulares, responde en secciones con estos títulos exactos (en negrita):\n**Hechos en común** — lo que todos reportan.\n**Cómo lo enmarca cada lado** — izquierda, centro y derecha, con ejemplos breves.\n**Síntesis neutral** — 2-3 frases equilibradas.\nNo inventes datos; si un lado no tiene titulares, dilo.';
+  const user='Tema: '+data.q+'\n\nTitulares de medios de IZQUIERDA:\n'+fmt(data.groups.izq)+'\n\nTitulares de CENTRO:\n'+fmt(data.groups.centro)+'\n\nTitulares de DERECHA:\n'+fmt(data.groups.der)+'\n\nCon SOLO estos titulares, responde en secciones con estos títulos exactos (en negrita):\n**Hechos en común** — lo que todos reportan.\n**Cómo lo enmarca cada lado** — izquierda, centro y derecha, con ejemplos breves.\n**Síntesis neutral** — 2-3 frases equilibradas.\nNo inventes datos; si un lado no tiene titulares, dilo.';
   try{ const t=await aiComplete(system,user,1200); out.innerHTML='<div class="ai-card">'+mdToHtml(t)+'</div>'+aiFootnote(total,new Set([...data.groups.izq,...data.groups.centro,...data.groups.der].map(x=>x.o.id)).size); }
-  catch(e){ out.innerHTML='<div class="nokey"><b>No se pudo analizar.</b> '+esc(e.message)+'</div>'; }
+  catch(e){ out.innerHTML='<div class="nokey"><p><b>No se pudo analizar.</b> '+esc(e.message)+'</p></div>'; }
 }
 /* --- Eventos que conectan --- */
-const EV_TIPO={tech:'💻 Tecnología',ia:'🤖 IA',startup:'🚀 Startups',gaming:'🎮 Gaming',summit:'🌐 Cumbre',networking:'🤝 Networking',ciencia:'🔬 Ciencia',cultura:'🎭 Cultura'};
 const EV_MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+/* cuándo termina un evento, leído de su fecha en palabras («31 ago - 3 sep 2026»):
+   el 25-dic-2026 la lista de «próximos» tenía 17 de 35 que ya habían pasado */
+function finDe(e){
+  const m=[...String(e.fecha||'').matchAll(/(\d{1,2})\s+(ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)\w*\s+(\d{4})/gi)].pop();
+  let t=m?Date.UTC(+m[3],EV_MES.indexOf(m[2].toLowerCase()),+m[1]):Date.parse(e.iso+'T00:00:00Z');
+  if(/semana del/i.test(e.fecha||'')) t+=6*864e5;
+  return t+864e5;                                          // el último día todavía cuenta
+}
 function evCard(e){
-  const d=new Date(e.iso+'T00:00:00Z'); const ok=!isNaN(d);
-  const dd=ok?d.getUTCDate():'—', mm=ok?EV_MES[d.getUTCMonth()]:'', yy=ok?(''+d.getUTCFullYear()).slice(2):'';
-  return `<div class="evcard">
-    <div class="ev-top">
-      <div class="ev-date"><div class="d">${dd}</div><div class="m">${mm}</div><div class="y">'${yy}</div></div>
-      <div style="min-width:0"><div class="ev-nm">${esc(e.nombre)}</div><div class="ev-meta">${esc(e.fecha)} · ${esc(e.ciudad)}${e.pais?(', '+esc(e.pais)):''}</div></div>
-    </div>
-    <div class="ev-desc">${esc(e.desc)}</div>
-    <div class="ev-chips"><span class="ev-tipo">${EV_TIPO[e.tipo]||esc(e.tipo)}</span>${e.online?'<span class="ev-online">🌐 En línea</span>':''}${e.url?`<a class="ev-link" href="${esc(e.url)}" target="_blank" rel="noopener">Web ↗</a>`:''}</div>
-  </div>`;
+  const d=new Date(e.iso+'T00:00:00Z'), ok=!isNaN(d);
+  return `<article class="evcard">
+    <p class="ev-date"><b>${ok?d.getUTCDate():''}</b>${ok?EV_MES[d.getUTCMonth()]+' '+d.getUTCFullYear():''}</p>
+    <div><h3 class="ev-nm">${e.url?`<a href="${enlace(e.url)}" target="_blank" rel="noopener">${esc(e.nombre)}</a>`:esc(e.nombre)}</h3>
+      <p class="ev-meta">${esc(e.ciudad)}${e.pais&&e.pais!==e.ciudad?', '+esc(e.pais):''}. ${esc(e.fecha)}${e.online?'. También en línea':''}</p>
+      <p class="ev-desc">${esc(e.desc)}</p></div>
+  </article>`;
 }
 function buildAgenda(){
   const grid=$('#agendaGrid'); if(!grid) return;
-  const tipo=$('#agendaTipo').value, online=$('#agendaOnline').checked;
-  const list=EVENTOS.filter(e=>(tipo==='todos'||e.tipo===tipo)&&(!online||e.online));
-  grid.innerHTML = list.length? list.map(evCard).join('') : '<div class="empty" style="grid-column:1/-1"><div class="ic">📅</div><p>No hay eventos con ese filtro.</p></div>';
+  const hoy=Date.now(), sel=$('#agendaTipo');
+  [...sel.options].forEach(x=>{ if(x.value!=='todos'&&!EVENTOS.some(e=>e.tipo===x.value&&finDe(e)>hoy)) x.remove(); });      // un tipo sin eventos no se ofrece
+  const tipo=sel.value, online=$('#agendaOnline').checked;
+  const list=EVENTOS.filter(e=>finDe(e)>hoy&&(tipo==='todos'||e.tipo===tipo)&&(!online||e.online)).sort((a,b)=>a.iso<b.iso?-1:1);
+  grid.innerHTML = list.length? list.map(evCard).join('') : vacio('No hay ningún evento próximo con ese filtro.');
 }
+/* en el teléfono la fila de pestañas puede no caber: la escogida se trae a la vista */
+function asomar(b){ const c=b&&b.closest('.vistas'); if(c) c.scrollLeft=b.offsetLeft-(c.clientWidth-b.offsetWidth)/2; }
 function selectPrismaSeg(s){
-  $$('#prismaSeg .segbtn').forEach(x=>x.classList.toggle('on',x.dataset.s===s));
+  $$('#prismaSeg .segbtn').forEach(x=>x.classList.toggle('on',x.dataset.s===s)); asomar($('#prismaSeg .on'));
   $$('#v-prisma .seg-view').forEach(v=>v.classList.toggle('on',v.id==='s-'+s));
-  if(s==='agenda') buildAgenda();
 }
 
 /* ============================================================
    ARCHIVO · histórico (Internet Archive · TV News · Wayback)
    ============================================================ */
+/* El cuadro de cada uno lo escogió Prisma: Internet Archive pone de portada el primero que
+   encuentra, y de doce salían cuatro negros, quemados o con letras borrosas. Casi todos miden
+   160 × 110, y por eso van a ese tamaño al lado del texto y no estirados a lo ancho.
+   Primero los que se entienden sin saber inglés. La ficha de cada documental se leyó antes de
+   describirlo: de «Con ánimo de lucro» se decía que trataba de derechos de autor, y es
+   sobre la pobreza (25-dic-2026). */
 const FEATURED_DOCS=[
-  {id:'TheInternetsOwnBoyTheStoryOfAaronSwartz',t:'El chico de internet: la historia de Aaron Swartz',y:'2014',tema:'tecnología',d:'El activista que soñó con liberar el conocimiento y el caso que lo llevó al límite.'},
-  {id:'the-world-at-war-1973-thames-television-world-war-two',t:'El mundo en guerra',y:'1973',tema:'historia',d:'La serie definitiva sobre la Segunda Guerra Mundial, con testimonios de sus protagonistas.'},
-  {id:'CosmosAPersonalVoyage',t:'Cosmos: un viaje personal',y:'1980',tema:'ciencia',d:'Carl Sagan nos lleva por el universo en la serie de divulgación más querida de la historia.'},
-  {id:'ConnectionsByJamesBurke',t:'Connections (James Burke)',y:'1978',tema:'ciencia',d:'Cómo un invento lleva a otro: la historia de la tecnología contada como un thriller.'},
-  {id:'TheCenturyOfTheSelfPart1',t:'El siglo del yo (Adam Curtis)',y:'2002',tema:'historia',d:'Cómo el psicoanálisis y la publicidad moldearon el consumo y la política del siglo XX.'},
-  {id:'Apollo1116mmOnboardFilm',t:'Apolo 11: película original a bordo',y:'1969',tema:'ciencia',d:'Las imágenes originales en 16mm de la misión que llevó al ser humano a la Luna.'},
-  {id:'LaEducacionProhibida-WithEnglishSubtitles',t:'La Educación Prohibida',y:'2012',tema:'español',d:'Un recorrido por otras formas de educar. Documental independiente en español.'},
-  {id:'documental_con_animo_de_lucro',t:'Con ánimo de lucro',y:'2006',tema:'español',d:'Sobre los derechos de autor en la era digital. En español.'},
-  {id:'battle_of_san_pietro',t:'La batalla de San Pietro (John Huston)',y:'1945',tema:'historia',d:'El clásico bélico de John Huston, filmado en el frente italiano de la II Guerra Mundial.'},
-  {id:'nanookOfTheNorth1922',t:'Nanook, el esquimal',y:'1922',tema:'historia',d:'El primer gran documental de la historia del cine: la vida en el Ártico.'},
-  {id:'ChelovekskinoapparatomManWithAMovieCamera',t:'El hombre de la cámara',y:'1929',tema:'historia',d:'Obra maestra de la vanguardia soviética: un día en la ciudad, sin actores ni guion.'},
-  {id:'DuckandC1951',t:'Duck and Cover',y:'1951',tema:'historia',d:'La famosa propaganda de la Guerra Fría que enseñaba a los niños a "protegerse" de una bomba atómica.'},
+  {id:'LaEducacionProhibida-WithEnglishSubtitles',t:'La Educación Prohibida',y:'2012',l:'en español',f:'LaEducacionProhibida-WithEnglishSubtitles.thumbs/LaEducacinProhibida-720pHD-en_subtitles_004314.jpg',d:'Otras formas de educar, contadas por más de 90 educadores.'},
+  {id:'documental_con_animo_de_lucro',t:'Con ánimo de lucro',y:'2006',l:'en español',f:'documental_con_animo_de_lucro.thumbs/documental_con_animo_de_lucro_000900.jpg',d:'La pobreza vista desde Nicaragua y desde Barcelona: qué hacen con ella las ONG, la televisión y los políticos.'},
+  {id:'ChelovekskinoapparatomManWithAMovieCamera',t:'El hombre de la cámara',y:'1929',l:'sin palabras',f:'ChelovekskinoapparatomManWithAMovieCamera.thumbs/Chelovek_s_kino-apparatom_000840.jpg',d:'Dziga Vértov filma un día en la ciudad soviética, sin actores, ni guion, ni letreros.'},
+  {id:'Apollo1116mmOnboardFilm',t:'Apolo 11: lo que filmaron los astronautas',y:'1969',l:'sin sonido',f:'Apollo1116mmOnboardFilm.thumbs/apollo11_6_1_004680.jpg',d:'La cámara de 16 mm que iba a bordo: el descenso, la caminata y el regreso.'},
+  {id:'nanookOfTheNorth1922',t:'Nanuk, el esquimal',y:'1922',l:'muda, con letreros en inglés',f:'nanookOfTheNorth1922.thumbs/NanookOfTheNorth1922_001254.jpg',d:'Una familia inuit en el Ártico canadiense. Se considera el primer documental largo, aunque varias escenas se actuaron para la cámara.'},
+  {id:'CosmosAPersonalVoyage',t:'Cosmos',y:'1980',l:'en inglés',f:'CosmosAPersonalVoyage.thumbs/1980 Cosmos (A Personal Voyage) - Ep 1 The Shores of the Cosmic Ocean_001721.jpg',d:'Carl Sagan recorre el universo en 13 capítulos.'},
+  {id:'the-world-at-war-1973-thames-television-world-war-two',t:'El mundo en guerra',y:'1973',l:'en inglés',f:'the-world-at-war-1973-01-a-new-germany-1933-1939-thames-television-world-war-two.thumbs/23 Pacific (February 1942 – July 1945)_002349.jpg',d:'La Segunda Guerra Mundial en 26 capítulos, con testimonios de quienes la vivieron.'},
+  {id:'TheCenturyOfTheSelfPart1',t:'El siglo del yo',y:'2002',l:'en inglés',f:'TheCenturyOfTheSelfPart1.thumbs/The Century Of The Self (Part 1)_000270.jpg',d:'Adam Curtis sigue las ideas de Freud hasta la publicidad y la política. Primera parte.'},
+  {id:'TheInternetsOwnBoyTheStoryOfAaronSwartz',t:'El chico de internet: la historia de Aaron Swartz',y:'2014',l:'en inglés',f:'TheInternetsOwnBoyTheStoryOfAaronSwartz.thumbs/TheInternetsOwnBoy_TheStoryofAaronSwartz-HD_004830.jpg',d:'El programador que quiso liberar el conocimiento, y el proceso judicial que lo llevó al límite.'},
+  {id:'ConnectionsByJamesBurke',t:'Connections',y:'1978',l:'en inglés',f:'ConnectionsByJamesBurke.thumbs/Connections/Season 1/Connections S01E05 - The Wheel of Fortune_002506.jpg',d:'James Burke muestra cómo un invento lleva a otro, a veces con siglos de por medio.'},
+  {id:'battle_of_san_pietro',t:'La batalla de San Pietro',y:'1945',l:'en inglés',f:'battle_of_san_pietro.thumbs/battle_of_san_pietro_001500.jpg',d:'John Huston en el frente italiano. El ejército, que se la encargó, no quiso mostrarla al principio: enseñaba demasiado lo que cuesta una batalla.'},
+  {id:'DuckandC1951',t:'Agáchate y cúbrete (Duck and Cover)',y:'1951',l:'en inglés',f:'DuckandC1951.thumbs/DuckandC1951_000540.jpg',d:'La tortuga Bert les enseñaba a los niños de Estados Unidos qué hacer si caía una bomba atómica.'},
 ];
 const IA_SAFE='collection:(prelinger OR academic_films OR nasa OR usnationalarchives OR computerchronicles OR classic_tv)';
-async function iaSearch(q,rows,sort){
-  const u='https://archive.org/advancedsearch.php?q='+enc(q)+'&fl[]=identifier&fl[]=title&fl[]=year&sort[]='+enc(sort||'downloads desc')+'&rows='+(rows||24)+'&output=json';
+async function iaSearch(q,rows,sort='downloads desc'){       // con sort='' salen por lo que más hablan del tema
+  const u='https://archive.org/advancedsearch.php?q='+enc(q)+'&fl[]=identifier&fl[]=title&fl[]=year'+(sort?'&sort[]='+enc(sort):'')+'&rows='+(rows||24)+'&output=json';
   const r=await fetch(u); const j=await r.json(); return (j.response&&j.response.docs)||[];
 }
 const iaThumb=id=>'https://archive.org/services/img/'+id;
-function openArchive(id){
-  const box=$('#modalBox'); box.className='box';
-  $('#modalInner').innerHTML=`<iframe class="vframe" src="https://archive.org/embed/${esc(id)}" allow="fullscreen" allowfullscreen frameborder="0"></iframe>
-    <a href="https://archive.org/details/${esc(id)}" target="_blank" rel="noopener" style="display:block;text-align:center;background:#111;color:#fff;font-size:12.5px;font-weight:700;padding:9px;text-decoration:none">Ver en Internet Archive ↗</a>`;
-  $('#modal').classList.add('on');
+/* Las estaciones vienen con su sigla de antena («KDTV» es el Univision de San Francisco).
+   La que no esté aquí sale con su sigla, que es mejor que adivinar. */
+const CADENAS=Object.fromEntries(`KDTV WFDC WUVP:Univision|KSTS WZDC:Telemundo|KFSF:UniMás|TELESUR:teleSUR|GLOBOVISION:Globovisión|CANALCATORCE:Canal Catorce|CHILEVISION:Chilevisión|CRONICA:Crónica TV|CANALCARIBE:Canal Caribe|CNN CNNW:CNN|MSNBC MSNBCW:MSNBC|MSNOW:MS NOW|FOXNEWS FOXNEWSW:Fox News|FBC:Fox Business|CSPAN CSPAN2 CSPAN3:C-SPAN|KGO WJLA WMAR:ABC|KPIX WUSA WJZ:CBS|KNTV WRC WBAL:NBC|KTVU WTTG:Fox|KQED KQEH WETA WHUT WMPT:PBS|LINKTV:Link TV|BLOOMBERG:Bloomberg|BBCNEWS:BBC News|DW:Deutsche Welle|FRANCE24:France 24|ALJAZ:Al Jazeera|ALJAZAM:Al Jazeera America|CBCNEWS:CBC News|PRESSTV:Press TV|TRTWORLD:TRT World|ESPRESO:Espreso TV|RUSSIA24:Rossiya 24|RUSSIA1:Rossiya 1`.split('|').flatMap(x=>{ const [s,n]=x.split(':'); return s.split(' ').map(k=>[k,n]); }));
+/* «Despierta America! : KDTV : October 12, 2010 7:00am-10:00am PDT» → programa, canal y día */
+function emisionDe(titulo){
+  const p=String(titulo||'').split(' : '), m=p.length>1&&p[p.length-1].match(/^[A-Z][a-z]+ \d{1,2}, \d{4}\b/), f=m&&new Date(m[0]+' 12:00');
+  if(!f||isNaN(f)) return null;
+  const sigla=p[p.length-2].trim(), canal=CADENAS[sigla]||sigla, cuando=f.toLocaleDateString('es-CO',{day:'numeric',month:'long',year:'numeric'});
+  return p.length>2?{programa:p.slice(0,-2).join(': '),canal,cuando}:{programa:canal,canal:'',cuando};
 }
-function archCard(d,badge){
-  const id=d.identifier||d.id, c=el('div','vcard');
-  c.innerHTML=`<div class="vth" style="background-image:url('${esc(iaThumb(id))}')"><div class="play">▶</div>${(d.y||d.year)?`<span class="yr">${esc(d.y||d.year)}</span>`:''}${badge?`<span class="arch-badge">${esc(badge)}</span>`:''}</div>
-    <div class="vb"><div class="vt">${esc(d.t||d.title)}</div>${d.d?`<div class="vs" style="-webkit-line-clamp:2;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden">${esc(d.d)}</div>`:''}${d.tema?`<span class="doc-tema">${esc(d.tema)}</span>`:''}</div>`;
-  c.addEventListener('click',()=>openArchive(id));
+function openArchive(id,titulo,buscado){
+  const url='https://archive.org/details/'+esc(id);
+  abrirVentana(`<div class="marco" data-abre="Internet Archive tarda unos segundos en abrir"><iframe class="vframe" src="https://archive.org/embed/${esc(id)}" title="${esc(titulo||'Archivo')}" allow="fullscreen" allowfullscreen></iframe></div>
+    <p class="vpie">${buscado?`Aquí se ven los primeros cinco minutos. <a href="${url}?q=${enc(buscado)}" target="_blank" rel="noopener">Buscar «${esc(buscado)}» dentro de la emisión</a>`:`<a href="${url}" target="_blank" rel="noopener">Verlo en Internet Archive</a>`}</p>`);
+}
+function archCard(d,buscado){
+  const id=d.identifier||d.id, e=d.t?null:emisionDe(d.title), t=d.t||(e?e.programa:String(d.title||id)), c=el('button','doc'); c.type='button';
+  const foto=d.f?'https://archive.org/download/'+enc(id)+'/'+d.f.split('/').map(enc).join('/'):iaThumb(id);
+  c.innerHTML=`<span class="vth"><img src="${esc(foto)}" alt="" loading="lazy" decoding="async"></span>
+    <span><span class="vt">${esc(t)}</span><span class="vs">${(e?[e.canal,e.cuando]:[d.y||d.year,d.l]).filter(Boolean).map(esc).join(', ')}</span>${d.d?`<span class="vd">${esc(d.d)}</span>`:''}</span>`;
+  c.querySelector('img').addEventListener('error',ev=>{ ev.target.src=iaThumb(id); },{once:true});
+  c.addEventListener('click',()=>openArchive(id,t,e?buscado:''));
   return c;
 }
-function renderFeaturedDocs(){ const g=$('#docGrid'); if(!g)return; $('#docTitulo').textContent='★ Documentales destacados (curados por Prisma)'; g.innerHTML=''; FEATURED_DOCS.forEach(d=>g.appendChild(archCard(d,'documental'))); }
+function renderFeaturedDocs(){ const g=$('#docGrid'); if(!g)return; $('#docTitulo').textContent='Documentales destacados'; g.innerHTML=''; FEATURED_DOCS.forEach(d=>g.appendChild(archCard(d))); }
 async function buildDocs(){
   const q=($('#docQ').value||'').trim();
   if(!q){ renderFeaturedDocs(); return; }
-  const g=$('#docGrid'); $('#docTitulo').textContent='Resultados de archivo para “'+q+'”'; g.innerHTML='';
-  for(let i=0;i<6;i++) g.appendChild(el('div','sk','<div class="a"></div><div class="b"><div class="l"></div><div class="l s"></div></div>'));
-  let docs=[]; try{ docs=await iaSearch('mediatype:movies AND '+IA_SAFE+' AND ('+q+')',30); }catch(e){}
+  const g=$('#docGrid'); $('#docTitulo').textContent='Archivos sobre «'+q+'»'; esperar(g,6,'d');
+  let docs=[], fallo=false; try{ docs=await iaSearch('mediatype:movies AND '+IA_SAFE+' AND ('+q+')',30); }catch(e){ fallo=true; }
   g.innerHTML='';
-  if(!docs.length){ g.appendChild(el('div','empty','<div class="ic">📼</div><p>Sin resultados en los archivos de confianza para “'+esc(q)+'”. Prueba otro tema o mira los destacados.</p>')); return; }
-  docs.forEach(d=>g.appendChild(archCard(d,'archivo')));
+  if(!docs.length){ g.innerHTML=vacio(fallo?'Internet Archive no contestó. Espera un momento y vuelve a buscar.':'No hay nada sobre «'+esc(q)+'» en los archivos de confianza. Prueba con otra palabra, mejor en inglés.'); return; }
+  docs.forEach(d=>g.appendChild(archCard(d)));
 }
+let hemVez=0;
 async function buildHemeroteca(){
   const q=($('#hemQ').value||'').trim(), year=$('#hemYear').value, out=$('#hemOut');
-  if(!q){ out.innerHTML='<div class="empty"><div class="ic">📰</div><p>Escribe un tema histórico para buscar en el archivo (ej. “muro de Berlín”, “11 de septiembre”, “elecciones 2010”).</p></div>'; return; }
-  out.innerHTML='<div class="ai-loading">Buscando “'+esc(q)+'” en el archivo de televisión y prensa…</div>';
-  let tv=[]; try{ let tq='collection:tvnews AND ('+q+')'; if(year) tq+=' AND year:'+year; tv=await iaSearch(tq,24,'-date'); }catch(e){}
-  let arts=[]; try{ await probeProxy(); let gu='https://api.gdeltproject.org/api/v2/doc/doc?query='+enc(q)+'&mode=artlist&format=json&maxrecords=30&sort=datedesc'; if(year){ gu+='&startdatetime='+year+'0101000000&enddatetime='+year+'1231235959'; } const raw=await fetchViaAny(gu,9000); const j=JSON.parse(raw); arts=(j&&j.articles)||[]; }catch(e){}
-  if(!tv.length && !arts.length){ out.innerHTML='<div class="empty"><div class="ic">🕰️</div><p>Sin resultados para “'+esc(q)+'”'+(year?(' en '+year):'')+'. Prueba con otras palabras o quita el año.</p></div>'; return; }
-  let html='';
-  if(tv.length) html+='<div class="arch-h">📺 En televisión <span class="n">· '+tv.length+' emisiones reales · toca para verlas</span></div><div class="vgrid" id="hemTv"></div>';
-  if(arts.length) html+='<div class="arch-h">📰 En la prensa <span class="n">· fuente: GDELT'+(year?(' · '+year):'')+'</span></div><div id="hemPress"></div>';
-  out.innerHTML=html;
-  if(tv.length){ const g=$('#hemTv'); tv.forEach(d=>g.appendChild(archCard(d,'TV'))); }
-  if(arts.length){ const p=$('#hemPress'); arts.forEach(a=>{ const dt=parseGdeltDate(a.seendate), dom=(a.domain||'').replace(/^www\./,''), o=DOMAIN_IDX[dom]?byId[DOMAIN_IDX[dom]]:null;
-    const row=el('div','hemarticle'); row.innerHTML=`<span class="hem-dt">${dt?new Date(dt).toLocaleDateString('es-CO',{year:'2-digit',month:'short',day:'numeric'}):''}</span><div style="min-width:0"><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a><div class="hem-src">${esc(o?o.nombre:dom)}</div></div>`; p.appendChild(row); }); }
+  if(!q){ out.innerHTML=vacio('Escribe un tema para buscar en el archivo, o toca una de las ideas de arriba.'); return; }
+  const yo=++hemVez;
+  /* la televisión contesta en un segundo y la prensa en quince: cada una sale cuando
+     llega, en vez de hacer esperar a las dos */
+  out.innerHTML='<h3 class="arch-h">En televisión</h3><div class="docs" id="hemTv"></div><h3 class="arch-h">En la prensa</h3><div id="hemPress"><div class="ai-loading">Preguntando al índice de prensa. Suele tardar unos 15 segundos</div></div>';
+  const g=$('#hemTv'), p=$('#hemPress'); esperar(g,4,'d');
+  let tq='collection:tvnews AND ('+q+')'; if(year) tq+=' AND year:'+year;
+  /* por lo que más hablan del tema, no por fecha: ordenados por fecha, «Bin Laden, 2011»
+     abría con un programa del 31 de diciembre que lo nombraba de pasada */
+  const tele=iaSearch(tq,24,'').catch(()=>null).then(tv=>{
+    if(yo!==hemVez) return; g.innerHTML='';
+    if(!tv) g.innerHTML=vacio('Internet Archive no contestó. Espera un momento y vuelve a buscar.');
+    else if(!tv.length) g.innerHTML=vacio('No hay emisiones sobre «'+esc(q)+'»'+(year?' en '+year:'')+'. El archivo empieza en 2009 y es sobre todo de canales en inglés: prueba con otro año o con el nombre en inglés.');
+    else tv.forEach(d=>g.appendChild(archCard(d,q)));
+  });
+  const prensa=pedirGdelt(q,'&maxrecords=30'+(year?'&startdatetime='+year+'0101000000&enddatetime='+year+'1231235959':'')).then(arts=>{
+    if(yo!==hemVez) return; p.innerHTML='';
+    if(!arts) p.innerHTML=vacio('El índice de prensa no contestó. No es que no haya notas: espera unos segundos y vuelve a buscar.');
+    else if(!arts.length) p.innerHTML=vacio('El índice de prensa no tiene notas sobre «'+esc(q)+'»'+(year?' en '+year:'')+'. Solo guarda desde 2017.');
+    else arts.forEach(a=>{ const o=byId[DOMAIN_IDX[dominioDe(a)]]; p.appendChild(newsRow({title:a.title,link:a.url,ts:parseGdeltDate(a.seendate),src:o?o.nombre:dominioDe(a)})); });
+  });
+  await Promise.all([tele,prensa]);
 }
-const WB_SRCS=['nyt','bbc','guardian','elpais','eltiempo','espectador','clarin','lajornada','cnn','wapo'];
+const WB_SRCS=['eltiempo','espectador','elpais','clarin','lajornada','nyt','wapo','cnn','bbc','guardian'];
+/* Se pide la copia de mediodía: con la fecha sola el archivo entiende medianoche y devolvía
+   la víspera. Y cuando está ocupado contesta «ninguna copia» con un error al lado: eso no
+   es que no haya (la del 5-nov-2008 existe y salía «no hay»), así que se vuelve a preguntar.
+   Devuelve la copia, null si de verdad no hay, o undefined si no contestó. */
+async function copiaCercana(dominio,sello){
+  for(let i=0;i<3;i++){
+    if(i) await new Promise(r=>setTimeout(r,1200));
+    try{
+      const j=JSON.parse(await fetchText('https://archive.org/wayback/available?url='+enc(dominio)+'&timestamp='+sello,{timeout:12000}));
+      const s=j&&j.archived_snapshots&&j.archived_snapshots.closest;
+      if(s&&s.url&&s.timestamp) return s;
+      if(j&&!j.error) return null;
+    }catch(e){}
+  }
+}
+let wbVez=0;
 async function buildWayback(){
-  const date=$('#wbDate').value, id=$('#wbSrc').value, out=$('#wbOut');
-  if(!date||!byId[id]){ out.innerHTML='<div class="empty"><p>Elige una fecha y un periódico.</p></div>'; return; }
+  const date=$('#wbDate').value, id=$('#wbSrc').value, out=$('#wbOut'), yo=++wbVez;
+  if(!date||!byId[id]){ out.innerHTML=vacio('Escoge una fecha y un periódico.'); return; }
   const o=byId[id]; let domain; try{ domain=new URL(o.sitio).hostname.replace(/^www\./,''); }catch(e){ domain=o.sitio; }
-  const ts=date.replace(/-/g,'');
-  out.innerHTML='<div class="ai-loading">Buscando la portada de '+esc(o.nombre)+' del '+esc(date)+'…</div>';
-  try{
-    // este endpoint del archivo NO manda cabecera CORS: hay que pedirlo por puente
-    const raw=await fetchText('https://archive.org/wayback/available?url='+enc(domain)+'&timestamp='+ts,{timeout:9000});
-    const j=JSON.parse(raw); const snap=j&&j.archived_snapshots&&j.archived_snapshots.closest;
-    if(snap&&snap.url){ const s=snap.timestamp; const fecha=s.slice(6,8)+'/'+s.slice(4,6)+'/'+s.slice(0,4);
-      out.innerHTML=`<div class="wb-card"><div class="em">📜</div><div style="flex:1;min-width:0"><div class="t">${esc(o.nombre)} · ${fecha}</div><div class="s">Instantánea más cercana a la fecha que pediste, guardada por la Wayback Machine.</div></div><a class="btn btn-negro btn-sm" href="${esc(snap.url.replace('http://','https://'))}" target="_blank" rel="noopener">Ver la portada archivada ↗</a></div>`;
-    } else out.innerHTML='<div class="empty"><div class="ic">📭</div><p>No hay copia archivada de '+esc(o.nombre)+' cerca del '+esc(date)+'. Prueba otra fecha (los archivos son más completos desde ~2000) u otro periódico.</p></div>';
-  }catch(e){ out.innerHTML='<div class="nokey">No se pudo consultar el archivo ahora. Reintenta en un momento.</div>'; }
+  const enTexto=s=>new Date(s+'T12:00:00').toLocaleDateString('es-CO',{day:'numeric',month:'long',year:'numeric'});
+  const tarjeta=(titulo,texto,url,boton)=>`<div class="wb-card"><div><h3>${titulo}</h3><p>${texto}</p></div><a class="btn btn-negro" href="${enlace(url)}" target="_blank" rel="noopener">${boton}</a></div>`;
+  out.innerHTML='<div class="ai-loading">Buscando la portada de '+esc(o.nombre)+' del '+esc(enTexto(date))+'</div>';
+  const sello=date.replace(/-/g,'')+'120000', s=await copiaCercana(domain,sello);
+  if(yo!==wbVez) return;
+  if(s){
+    const f=s.timestamp.slice(0,4)+'-'+s.timestamp.slice(4,6)+'-'+s.timestamp.slice(6,8), dias=Math.round((Date.parse(f)-Date.parse(date))/864e5);
+    out.innerHTML=tarjeta(esc(o.nombre)+', '+esc(enTexto(f)), dias?'Del '+esc(enTexto(date))+' no hay copia. La más cercana es de '+plural(Math.abs(dias),'día','días')+(dias<0?' antes.':' después.'):'Es la portada de ese mismo día.', s.url.replace('http://','https://'),'Ver la portada');
+  } else if(s===null) out.innerHTML=vacio('El archivo no guarda ninguna portada de '+esc(o.nombre)+'. Prueba con otro periódico.');
+  else out.innerHTML=tarjeta('El archivo está tardando','No alcanzó a decirnos de qué día es la copia de '+esc(o.nombre)+'. Este botón abre la más cercana al '+esc(enTexto(date))+'.','https://web.archive.org/web/'+sello+'/'+o.sitio,'Abrirla allá');
 }
 function initArchivo(){
   const y=$('#hemYear'); if(y && !y._built){ y._built=true; const now=new Date().getFullYear(); let o='<option value="">Cualquiera</option>'; for(let yr=now; yr>=2009; yr--) o+='<option value="'+yr+'">'+yr+'</option>'; y.innerHTML=o; }
   const sel=$('#wbSrc'); if(sel && !sel._built){ sel._built=true; sel.innerHTML=WB_SRCS.filter(id=>byId[id]).map(id=>`<option value="${id}">${esc(byId[id].nombre)}</option>`).join(''); }
   const dt=$('#wbDate'); if(dt && !dt.value) dt.value='2001-09-11';
   const pr=$('#wbPresets'); if(pr && !pr._built){ pr._built=true;
-    pr._data=[['11-S · 2001','2001-09-11','nyt'],['Caída del Muro · 1989','1989-11-10','nyt'],['Obama gana · 2008','2008-11-05','nyt'],['Pandemia declarada · 2020','2020-03-11','elpais'],['Paz en Colombia · 2016','2016-09-27','eltiempo']];
+    pr._data=[['11 de septiembre, 2001','2001-09-11','nyt'],['Gana Obama, 2008','2008-11-05','nyt'],['Muere García Márquez, 2014','2014-04-18','eltiempo'],['Paz en Colombia, 2016','2016-09-27','eltiempo'],['Se declara la pandemia, 2020','2020-03-12','elpais']];
     pr.innerHTML=pr._data.map((p,i)=>`<button class="wb-preset" data-i="${i}">${esc(p[0])}</button>`).join('');
     pr.addEventListener('click',e=>{ const b=e.target.closest('.wb-preset'); if(!b)return; const p=pr._data[+b.dataset.i]; $('#wbDate').value=p[1]; $('#wbSrc').value=p[2]; buildWayback(); });
   }
+  /* Un buscador vacío no invita. Estas ideas se probaron una por una el 25-dic-2026: todas
+     traen emisiones, y casi todas de canales en español. «Obama, 2008» estaba aquí y no
+     traía ninguna, porque el archivo empieza en 2009. */
+  const hi=$('#hemIdeas'); hi.innerHTML=[['Los mineros de Chile','mineros','2010'],['Muere Chávez','Chávez','2013'],['Muere Mandela','Mandela','2013'],['Muere García Márquez','García Márquez','2014'],['Paz en Colombia','Colombia paz','2016'],['Pandemia','pandemia','2020']].map(([n,t,y])=>`<button type="button" class="wb-preset" data-t="${t}" data-y="${y}">${n}, ${y}</button>`).join('');
+  hi.addEventListener('click',e=>{ const b=e.target.closest('[data-t]'); if(!b) return; $('#hemQ').value=b.dataset.t; $('#hemYear').value=b.dataset.y; buildHemeroteca(); });
   renderFeaturedDocs();
 }
 function selectArchivoSeg(s){
-  $$('#archivoSeg .segbtn').forEach(x=>x.classList.toggle('on',x.dataset.s===s));
+  $$('#archivoSeg .segbtn').forEach(x=>x.classList.toggle('on',x.dataset.s===s)); asomar($('#archivoSeg .on'));
   $$('#v-archivo .seg-view').forEach(v=>v.classList.toggle('on',v.id==='s-'+s));
 }
 
@@ -1652,138 +1574,191 @@ async function fetchGnews(url){
   }).filter(a=>a.title);
 }
 function newsRow(a,srcHtml){
-  const row=el('div','hemarticle');
-  row.innerHTML=`<span class="hem-dt">${a.ts?timeAgo(a.ts):''}</span><div style="min-width:0"><a href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.title)}</a>${srcHtml||(a.src?`<div class="hem-src">${esc(a.src)}</div>`:'')}</div>`;
+  const row=el('article','renglon');
+  row.innerHTML=`<h4><a href="${enlace(a.link)}" target="_blank" rel="noopener">${esc(a.title)}</a></h4><p>${srcHtml||esc(a.src||'')}${a.ts?((srcHtml||a.src)?', ':'')+hora(a.ts):''}</p>`;
   return row;
 }
 /* --- Mi pueblo (hiperlocal) --- */
 function localChips(){ const c=$('#localChips'); if(!c)return; const L=ST.lugares||[];
-  c.innerHTML=L.length? L.map((p,i)=>`<button class="fchip2" data-pick="${esc(p)}">📍 ${esc(p)} <span class="x" data-del="${i}">✕</span></button>`).join('') : ''; }
+  c.innerHTML=L.map((p,i)=>`<span class="fchip2"><button type="button" data-pick="${esc(p)}">${esc(p)}</button><button type="button" data-del="${i}" aria-label="Quitar ${esc(p)}">${ico('cerrar')}</button></span>`).join(''); }
+/* los municipios que nombran hoy los titulares colombianos, para empezar tocando uno */
+const MUNICIPIOS='Aguachica|Apartadó|Arauca|Armenia|Barrancabermeja|Barranquilla|Bello|Bucaramanga|Buenaventura|Buga|Cali|Cartagena|Cartago|Caucasia|Chía|Chiquinquirá|Ciénaga|Cúcuta|Dosquebradas|Duitama|Envigado|Facatativá|Florencia|Floridablanca|Fusagasugá|Girardot|Ibagué|Inírida|Ipiales|Itagüí|Jamundí|La Ceja|La Dorada|Leticia|Lorica|Magangué|Maicao|Manizales|Medellín|Mitú|Mocoa|Mompox|Montería|Neiva|Ocaña|Palmira|Pasto|Pereira|Piedecuesta|Pitalito|Popayán|Puerto Asís|Puerto Carreño|Quibdó|Riohacha|Rionegro|San Gil|Santa Marta|Santander de Quilichao|Sincelejo|Soacha|Sogamoso|Tibú|Tuluá|Tumaco|Tunja|Turbo|Valledupar|Villavicencio|Yopal|Yumbo|Zipaquirá'.split('|');
+function pintarIdeasLocal(){
+  const c=$('#localIdeas'); if(!c) return;
+  const T=FEED.filter(a=>{ const o=byId[a.outlet]; return o&&o.pais==='Colombia'; }).map(a=>[a,' '+a.title.replace(/[^\p{L}\p{N}]+/gu,' ')+' ']);
+  const L=MUNICIPIOS.map(m=>[m,T.filter(([,t])=>t.includes(' '+m+' ')).map(x=>x[0])]).filter(x=>x[1].length).sort((a,b)=>b[1].length-a[1].length).slice(0,12);
+  if(!L.length){ c.innerHTML=vacio('Escribe tu municipio, tu corregimiento o tu vereda.'); return; }
+  const ya=new Set(), tres=arts=>arts.filter(a=>!ya.has(a.link)).slice(0,3).map(a=>{ ya.add(a.link); return newsRow(a,`<i class="r ${biasClass(byId[a.outlet])}"></i>${esc(byId[a.outlet].nombre)}`).outerHTML; }).join('');
+  c.innerHTML=`<h3 class="arch-h">Salen hoy en los titulares</h3><div class="ev-chips">${L.map(([m,k])=>`<button type="button" class="wb-preset" data-pick="${m}">${m} <span>${k.length}</span></button>`).join('')}</div>
+    <div class="pueblos">${L.slice(0,6).map(([m,arts])=>`<section><h3>${m}</h3>${tres(arts)}</section>`).join('')}</div>`;
+}
+/* Dos sitios donde mirar. Primero los titulares que Prisma ya tiene, que no fallan
+   nunca; después Google Noticias, que necesita un intermediario y casi nunca hay. */
+let localVez=0;
 async function buildLocal(place){
-  const q=(place||$('#localQ').value||'').trim(); const out=$('#localOut');
-  if(!q){ out.innerHTML='<div class="empty"><div class="ic">🏘️</div><p>Escribe tu municipio (o vereda) para ver sus noticias — hasta los pueblos más pequeños.</p></div>'; return; }
+  const q=(place||$('#localQ').value||'').trim(), out=$('#localOut');
+  if(!q){ out.innerHTML=vacio('Escribe tu municipio, tu corregimiento o tu vereda.'); return; }
+  const yo=++localVez; $('#localIdeas').innerHTML='';
   ST.lugares=ST.lugares||[]; if(!ST.lugares.includes(q)){ ST.lugares.unshift(q); ST.lugares=ST.lugares.slice(0,6); save(); localChips(); }
-  out.innerHTML='<div class="ai-loading">Buscando noticias de '+esc(q)+'…</div>';
-  const arts=await fetchGnews(gnewsUrl('"'+q+'" Colombia when:21d','es'));
-  if(!arts.length){
-    out.innerHTML= arts.sinPuente
-      ? '<div class="empty"><div class="ic">🚧</div><p><b>No pudimos buscar las noticias de “'+esc(q)+'”.</b> No es que no las haya: esta búsqueda necesita un intermediario para llegar a Google Noticias, y hoy ninguno está respondiendo. La portada, el canal y la televisión en directo no dependen de eso y siguen funcionando.</p></div>'
-      : '<div class="empty"><div class="ic">📭</div><p>No encontramos noticias recientes de “'+esc(q)+'”. Prueba con el nombre exacto del municipio o con su departamento.</p></div>';
-    return;
-  }
-  out.innerHTML='<div class="arch-h">📍 Lo último de '+esc(q)+' <span class="n">· '+arts.length+' notas de medios locales y regionales</span></div>';
-  const box=el('div',''); arts.slice(0,40).forEach(a=>box.appendChild(newsRow(a))); out.appendChild(box);
+  out.innerHTML='<div class="ai-loading">Buscando a '+esc(q)+'</div>';
+  if(!FEED.length) await buildFeed();
+  if(yo!==localVez) return;
+  const lugar=new RegExp('(^|[^a-z0-9])'+sinTildes(q).replace(/[^a-z0-9 ]/g,'.').replace(/\s+/g,'\\s+')+'($|[^a-z0-9])');
+  const propios=FEED.filter(a=>{ const o=byId[a.outlet]; return o&&o.pais==='Colombia'&&lugar.test(sinTildes(a.title+' '+(a.desc||''))); }).slice(0,30);
+  const pinta=(fuera,buscando)=>{
+    out.innerHTML='';
+    const parte=(t,arr,f)=>{ out.appendChild(el('h3','arch-h',t)); const d=el('div','renglones'); arr.forEach(a=>d.appendChild(f(a))); out.appendChild(d); };
+    if(propios.length) parte('En los medios que lee Prisma',propios,a=>newsRow(a,`<i class="r ${biasClass(byId[a.outlet])}"></i>${esc(byId[a.outlet].nombre)}`));
+    if(fuera&&fuera.length) parte('En Google Noticias, últimos 21 días',fuera.slice(0,40),a=>newsRow(a));
+    if(buscando) out.appendChild(el('div','ai-loading','Preguntando también en Google Noticias'));
+    else if(!fuera.length){
+      const nada= fuera.sinPuente
+        ? 'Tampoco pudimos preguntar en Google Noticias, que es donde salen los pueblos más pequeños: hace falta un intermediario y hoy ninguno contesta. Que no salga nada aquí no quiere decir que no haya pasado nada.'
+        : 'Google Noticias no tiene notas recientes de «'+esc(q)+'».';
+      out.insertAdjacentHTML('beforeend',vacio(propios.length ? (fuera.sinPuente?'En Google Noticias no pudimos preguntar hoy: hace falta un intermediario y ninguno contesta.':nada) : 'Ningún titular de los medios colombianos que lee Prisma nombra a «'+esc(q)+'» en los últimos días. '+nada));
+    }
+  };
+  if(propios.length) pinta(null,true);
+  const fuera=await fetchGnews(gnewsUrl('"'+q+'" Colombia when:21d','es'));
+  if(yo===localVez) pinta(fuera,false);
 }
 /* --- Desmentidos (verificadores profesionales) --- */
 const FACTCHECK=[
-  {n:'Colombiacheck',d:'colombiacheck.com',loc:'es',f:'🇨🇴'},
+  {n:'Colombiacheck',d:'colombiacheck.com',loc:'es'},
   /* la ruta importa: con solo "lasillavacia.com" salían las noticias normales del
      medio bajo el rótulo de "Detector", que es su sección de chequeos y nada más */
-  {n:'La Silla · Detector',d:'lasillavacia.com/detector-de-mentiras',loc:'es',f:'🇨🇴'},
-  {n:'Maldita.es',d:'maldita.es',loc:'es',f:'🇪🇸'},
-  {n:'Newtral',d:'newtral.es',loc:'es',f:'🇪🇸'},
-  {n:'Chequeado',d:'chequeado.com',loc:'es',f:'🇦🇷'},
-  {n:'AFP Factual',d:'factual.afp.com',loc:'es',f:'🌎'},
-  {n:'EFE Verifica',d:'verifica.efe.com',loc:'es',f:'🌎'},
-  {n:'Snopes',d:'snopes.com',loc:'en',f:'🇺🇸'},
-  {n:'PolitiFact',d:'politifact.com',loc:'en',f:'🇺🇸'},
-  {n:'Full Fact',d:'fullfact.org',loc:'en',f:'🇬🇧'},
+  {n:'La Silla · Detector',d:'lasillavacia.com/detector-de-mentiras',loc:'es'},
+  {n:'Maldita.es',d:'maldita.es',loc:'es'},
+  {n:'Newtral',d:'newtral.es',loc:'es'},
+  {n:'Chequeado',d:'chequeado.com',loc:'es'},
+  {n:'AFP Factual',d:'factual.afp.com',loc:'es'},
+  {n:'EFE Verifica',d:'verifica.efe.com',loc:'es'},
+  {n:'Snopes',d:'snopes.com',loc:'en'},
+  {n:'PolitiFact',d:'politifact.com',loc:'en'},
+  {n:'Full Fact',d:'fullfact.org',loc:'en'},
 ];
+/* un chequeo, y no el buscador ni la lista de etiquetas del verificador */
+const chequeo=x=>!!(x.title=HISTORIAS.titularLimpio(x.title,{nombre:x.fc.n,sitio:x.fc.d,lang:x.fc.loc}));
 async function buildDesmentidos(query){
   const out=$('#fcOut'); const q=(query||'').trim();
-  out.innerHTML='<div class="ai-loading">'+(q?('Buscando chequeos sobre “'+esc(q)+'”…'):'Trayendo los últimos desmentidos…')+'</div>';
+  out.innerHTML='<div class="ai-loading">'+(q?('Buscando chequeos sobre «'+esc(q)+'»'):'Trayendo los últimos desmentidos')+'</div>';
   let all=[], sinPuente=false;
-  // sin búsqueda son "los últimos desmentidos": una lista fija que ya trae el robot
-  if(!q){
-    await cargarRobot();
-    if(robotFresco() && ROBOT.desmentidos && ROBOT.desmentidos.length){
-      const porDominio=Object.fromEntries(FACTCHECK.map(fc=>[fc.d,fc]));
-      all=ROBOT.desmentidos.filter(x=>porDominio[x.d]).map(x=>Object.assign({},x,{fc:porDominio[x.d]}));
-    }
-  }
-  if(!all.length){
+  /* Los últimos chequeos ya los trae el robot. Con una búsqueda se mira primero ahí:
+     un rumor que está circulando hoy suele tener un chequeo de esta semana. */
+  await cargarRobot();
+  const porDominio=Object.fromEntries(FACTCHECK.map(fc=>[fc.d,fc]));
+  const delRobot= (robotFresco() && ROBOT.desmentidos) ? ROBOT.desmentidos.filter(x=>porDominio[x.d]).map(x=>Object.assign({},x,{fc:porDominio[x.d]})).filter(chequeo) : [];
+  const palabras=sinTildes(q).split(/\s+/).filter(p=>p.length>2);
+  all= q ? delRobot.filter(x=>palabras.length&&palabras.every(p=>sinTildes(x.title).includes(p))) : delRobot;
+  if(!all.length || q){
     const results=await mapLimit(FACTCHECK,5,async fc=>{
       const term=(q?('"'+q+'" '):'')+'site:'+fc.d+(q?' when:180d':' when:20d');
-      try{ const arts=await fetchGnews(gnewsUrl(term,fc.loc)); if(arts.sinPuente) sinPuente=true; return arts.slice(0,q?4:3).map(a=>Object.assign({},a,{fc})); }catch(e){ sinPuente=true; return []; }
+      try{ const arts=await fetchGnews(gnewsUrl(term,fc.loc)); if(arts.sinPuente) sinPuente=true; return arts.map(a=>Object.assign({},a,{fc})).filter(chequeo).slice(0,q?4:3); }catch(e){ sinPuente=true; return []; }
     });
-    all=results.flat().filter(x=>x.title);
+    const ya=new Set(all.map(x=>x.title));
+    all=all.concat(results.flat().filter(x=>x&&x.title&&!ya.has(x.title)));
   }
   all.sort((a,b)=>b.ts-a.ts);
+  const verificadores='<a href="https://colombiacheck.com" target="_blank" rel="noopener">Colombiacheck</a>, <a href="https://maldita.es" target="_blank" rel="noopener">Maldita.es</a> o <a href="https://chequeado.com" target="_blank" rel="noopener">Chequeado</a>';
   /* Aquí una frase falsa hace daño de verdad: decirle a alguien que "no hay
      chequeos sobre esto" cuando Prisma no pudo preguntar es empujarlo a creer un
      rumor. Si no se pudo preguntar, se dice eso y nada más. */
   if(!all.length && sinPuente){
-    out.innerHTML='<div class="empty"><div class="ic">🚧</div><p><b>No pudimos preguntarles a los verificadores'+(q?(' por “'+esc(q)+'”'):'')+'.</b> Eso NO significa que no haya chequeos: la búsqueda necesita un intermediario para llegar a ellos y hoy ninguno está respondiendo. Mientras tanto, no des el rumor por cierto ni por falso, y búscalo directamente en <a href="https://colombiacheck.com" target="_blank" rel="noopener">Colombiacheck</a>, <a href="https://maldita.es" target="_blank" rel="noopener">Maldita.es</a> o <a href="https://chequeado.com" target="_blank" rel="noopener">Chequeado</a>.</p></div>';
+    out.innerHTML=vacio('<b>No pudimos preguntarles a los verificadores'+(q?(' por «'+esc(q)+'»'):'')+'.</b> Eso NO significa que no haya chequeos: '+(q?'entre los más recientes no hay ninguno con esas palabras, y para buscar en los anteriores ':'para llegar a ellos ')+'hace falta un intermediario que hoy no contesta. No des el rumor por cierto ni por falso, y búscalo directamente en '+verificadores+'.');
     return;
   }
-  if(!all.length){ out.innerHTML='<div class="empty"><div class="ic">🔍</div><p>'+(q?('No hay chequeos publicados sobre “'+esc(q)+'”. Que nadie lo haya verificado no lo hace cierto ni falso: tómalo con cuidado y no lo reenvíes sin confirmar.'):'No pudimos traer los desmentidos ahora. Reintenta en un momento.')+'</p></div>'; return; }
-  out.innerHTML='<div class="arch-h">🔍 '+(q?('Chequeos sobre “'+esc(q)+'”'):'Últimos desmentidos')+' <span class="n">· '+all.length+' · de verificadores profesionales</span></div>';
-  const box=el('div',''); all.slice(0,40).forEach(x=>box.appendChild(newsRow(x,`<div class="hem-src">${x.fc.f} ${esc(x.fc.n)}</div>`))); out.appendChild(box);
+  if(!all.length){ out.innerHTML=vacio(q?('No hay chequeos publicados sobre «'+esc(q)+'». Que nadie lo haya verificado no lo hace cierto ni falso: no lo reenvíes sin confirmar.'):'No pudimos traer los desmentidos ahora. Espera un momento y toca «Ver los últimos».'); return; }
+  /* Los tres primeros salían en inglés, por ser los más nuevos: a quien busca un rumor
+     de WhatsApp en español no le servían de nada ahí arriba */
+  out.innerHTML='';
+  const mio=ST.lang||'es', lenguas=[...new Set(all.map(x=>x.fc.loc))].sort((x,y)=>(y===mio)-(x===mio));
+  lenguas.forEach((l,i)=>{
+    out.appendChild(el('h3','arch-h',i||(!q&&l!==mio)?'En '+IDIOMAS[l]:q?'Chequeos sobre «'+esc(q)+'»':'Lo último de los verificadores'));
+    const box=el('div','renglones'); all.filter(x=>x.fc.loc===l).slice(0,30).forEach(x=>box.appendChild(newsRow(x,esc(x.fc.n)))); out.appendChild(box);
+  });
+  if(q&&sinPuente) out.insertAdjacentHTML('beforeend','<p class="letra">Solo pudimos mirar los chequeos más recientes. Para los anteriores, busca directamente en '+verificadores+'.</p>');
 }
 /* --- Reportar (periodismo ciudadano + revisión con IA) --- */
 function reportCard(r){
   const st=r.verif?(r.verif.nivel||'revisado por IA'):'sin verificar';
-  const stCls=!r.verif?'cred baja':(/alta/i.test(st)?'cred alta':/baja|dudos|contradice/i.test(st)?'cred baja':'cred media');
-  let vhtml=''; if(r.verif) vhtml='<div class="ai-card" style="margin-top:10px;border-left-color:#7a4fd6">'+mdToHtml(r.verif.texto)+'</div><div class="ai-foot">🤖 Revisión automática con IA · NO confirma los hechos, solo ayuda a verificar. Contrástalo con las fuentes.</div>';
-  const c=el('div','chan'); c.style.borderTopColor='#0891b2';
-  c.innerHTML=`<div class="chan-h"><div><div class="nm">${esc(r.title)}</div><div class="meta">${r.place?('📍 '+esc(r.place)+' · '):''}${new Date(r.ts).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'})} · reporte ciudadano</div></div><span class="cred ${stCls.split(' ')[1]}" style="text-transform:none">${esc(st)}</span></div>
-    <div class="hist" style="white-space:pre-wrap">${esc(r.body)}</div>
-    ${r.link?`<div class="chan-links"><a href="${esc(r.link)}" target="_blank" rel="noopener">🔗 Fuente aportada</a></div>`:''}
-    ${vhtml}
-    <div class="chan-links"><button class="rep-share" style="all:unset;cursor:pointer;font-size:11.5px;font-weight:800;padding:6px 10px;border-radius:8px;border:1.5px solid var(--linea)">↗ Compartir</button>${!r.verif&&getKey()?'<button class="rep-check" style="all:unset;cursor:pointer;font-size:11.5px;font-weight:800;padding:6px 10px;border-radius:8px;border:1.5px solid var(--linea);color:var(--izq)">🔎 Revisar con IA</button>':''}<button class="rep-del" style="all:unset;cursor:pointer;font-size:11.5px;font-weight:800;padding:6px 10px;border-radius:8px;border:1.5px solid var(--linea);color:var(--rojo)">Eliminar</button></div>`;
-  c.querySelector('.rep-share').addEventListener('click',()=>shareArticle('[Reporte ciudadano · SIN VERIFICAR] '+r.title, r.link||location.href));
+  const c=el('article','chan');
+  c.innerHTML=`<header class="chan-h"><h3 class="nm">${esc(r.title)}</h3><p class="meta">${r.place?esc(r.place)+', ':''}${new Date(r.ts).toLocaleDateString('es-CO',{day:'numeric',month:'long',year:'numeric'})}. Reporte ciudadano, <b>${esc(st)}</b></p></header>
+    <p class="hist cuerpo">${esc(r.body)}</p>
+    ${r.verif?`<div class="ai-card">${mdToHtml(r.verif.texto)}</div><p class="letra">Es una revisión automática: no confirma los hechos, ayuda a verificarlos.</p>`:''}
+    <p class="chan-links">${/^https?:/.test(r.link||'')?`<a href="${enlace(r.link)}" target="_blank" rel="noopener">La fuente que aportaste</a>`:''}<button type="button" class="enlace rep-share">Compartir</button>${!r.verif&&getKey()?'<button type="button" class="enlace rep-check">Revisar con IA</button>':''}<button type="button" class="enlace rep-del">Eliminar</button></p>`;
+  c.querySelector('.rep-share').addEventListener('click',()=>shareArticle('[Reporte ciudadano, SIN VERIFICAR] '+r.title, r.link||location.href));
   const chk=c.querySelector('.rep-check'); if(chk) chk.addEventListener('click',()=>verifyReport(r));
-  c.querySelector('.rep-del').addEventListener('click',()=>{ ST.reports=(ST.reports||[]).filter(x=>x.id!==r.id); save(); renderReports(); });
+  c.querySelector('.rep-del').addEventListener('click',()=>{ if(!confirm('¿Eliminar este reporte? No se puede recuperar.')) return; ST.reports=(ST.reports||[]).filter(x=>x.id!==r.id); save(); renderReports(); });
   return c;
 }
-function renderReports(){ const list=$('#repList'), h=$('#repListH'); const rs=ST.reports||[]; if(h)h.style.display=rs.length?'flex':'none'; if(list){ list.innerHTML=''; rs.forEach(r=>list.appendChild(reportCard(r))); } }
+function renderReports(){ const list=$('#repList'), h=$('#repListH'); const rs=ST.reports||[]; if(h)h.style.display=rs.length?'':'none'; if(list){ list.innerHTML=''; rs.forEach(r=>list.appendChild(reportCard(r))); } }
 async function verifyReport(r){
   if(!getKey()){ toast('Pon tu clave de IA en Ajustes para revisar'); return; }
-  const out=$('#repOut'); if(out) out.innerHTML='<div class="ai-loading">Revisando “'+esc(r.title)+'” y comparándolo con las noticias reales…</div>';
+  const out=$('#repOut'); if(out) out.innerHTML='<div class="ai-loading">Revisando «'+esc(r.title)+'» y comparándolo con los titulares reales</div>';
   const ctx=balancedSample(1,40).map(a=>'- '+a.title).join('\n');
   const system='Eres un ASISTENTE de verificación periodística, prudente y honesto. NO confirmas ni declaras verdadero/falso un hecho: AYUDAS a verificar. Español claro. No difamas. Si el reporte acusa a una persona concreta sin pruebas, adviértelo con claridad.';
   const user='REPORTE CIUDADANO (sin verificar):\nTitular: '+r.title+'\nRelato: '+r.body+(r.place?('\nLugar: '+r.place):'')+(r.link?('\nFuente aportada: '+r.link):'\nFuente: ninguna')+'\n\nTITULARES REALES recientes (para contrastar):\n'+ctx+'\n\nHaz una REVISIÓN en secciones con estos títulos exactos en negrita:\n**Qué se puede comprobar** — afirmaciones verificables y cómo.\n**Señales de alerta** — falta de fuente, sensacionalismo, posible difamación, parecido a bulos; si no hay, dilo.\n**¿Coincide con lo que reportan los medios?** — usa SOLO los titulares dados; di si contradice, coincide o no aparece.\n**Plausibilidad** — una palabra (alta / media / baja / sin poder evaluar) y por qué; recuerda que sin fuente no se puede confirmar.\nSé breve y prudente.';
   try{ const t=await aiComplete(system,user,900);
     const nm=t.match(/plausibilidad[^\n]*?(alta|media|baja|sin poder evaluar)/i);
     r.verif={ texto:t, nivel:'IA: plausibilidad '+(nm?nm[1].toLowerCase():'revisada') }; save();
-    if(out) out.innerHTML='<div class="note" style="border-left-color:#7a4fd6"><b>Revisión lista.</b> Es una ayuda automática, no una confirmación. Mírala abajo en “Mis reportes”.</div>';
+    if(out) out.innerHTML='<p class="note"><b>Revisión lista.</b> Está abajo, en «Mis reportes». Es una ayuda automática, no una confirmación.</p>';
     renderReports();
-  }catch(e){ if(out) out.innerHTML='<div class="nokey"><b>No se pudo revisar.</b> '+esc(e.message)+'</div>'; }
+  }catch(e){ if(out) out.innerHTML='<div class="nokey"><p><b>No se pudo revisar.</b> '+esc(e.message)+'</p></div>'; }
 }
 async function submitReport(){
   const title=($('#repTitle').value||'').trim(), body=($('#repBody').value||'').trim();
   const place=($('#repPlace').value||'').trim(), link=($('#repLink').value||'').trim();
-  if(!title||body.length<15){ toast('Escribe un titular y cuenta el hecho con algo de detalle'); return; }
+  if(!title||body.length<15){ toast('Escribe un titular y cuenta qué pasó con algo de detalle'); return; }
   const r={ id:'r'+Date.now(), title, body, place, link, ts:Date.now(), verif:null };
   ST.reports=ST.reports||[]; ST.reports.unshift(r); save();
   $('#repTitle').value=''; $('#repBody').value=''; $('#repPlace').value=''; $('#repLink').value=''; renderReports();
-  if(!getKey()){ $('#repOut').innerHTML='<div class="nokey"><b>Reporte guardado como “sin verificar”.</b> Para la revisión con IA, pon tu clave en Ajustes. Puedes compartirlo igual (irá marcado como sin verificar).</div>'; return; }
+  if(!getKey()){ $('#repOut').innerHTML='<div class="nokey"><p><b>Guardado como «sin verificar».</b> Lo puedes compartir así: siempre sale con ese aviso. Para que una IA lo revise hace falta tu clave, que se pone en Ajustes.</p></div>'; return; }
   await verifyReport(r);
 }
-function initComunidad(){ localChips(); renderReports(); const L=ST.lugares||[]; if(L.length) buildLocal(L[0]); else if($('#localOut')) $('#localOut').innerHTML='<div class="empty"><div class="ic">🏘️</div><p>Escribe tu municipio (o vereda) para ver sus noticias — hasta los pueblos más pequeños.</p></div>'; }
+function initComunidad(){
+  localChips(); renderReports();
+  $('#localIdeas').addEventListener('click',e=>{ const b=e.target.closest('[data-pick]'); if(b){ $('#localQ').value=b.dataset.pick; buildLocal(b.dataset.pick); } });
+  if((ST.lugares||[]).length) buildLocal(ST.lugares[0]); else if(FEED.length) pintarIdeasLocal(); else buildFeed().then(pintarIdeasLocal);
+}
 function selectComunidadSeg(s){
-  $$('#comunidadSeg .segbtn').forEach(x=>x.classList.toggle('on',x.dataset.s===s));
+  $$('#comunidadSeg .segbtn').forEach(x=>x.classList.toggle('on',x.dataset.s===s)); asomar($('#comunidadSeg .on'));
   $$('#v-comunidad .seg-view').forEach(v=>v.classList.toggle('on',v.id==='c-'+s));
   if(s==='desmentidos' && !$('#fcOut').innerHTML.trim()) buildDesmentidos('');
+  if(s==='agenda') buildAgenda();
 }
 
 /* ============================================================
    NAVEGACIÓN / TABS
    ============================================================ */
 const loaded={};
-function switchTab(v){
-  $$('.tab').forEach(t=>t.classList.toggle('on',t.dataset.v===v));
+let pestana='portada';
+/* La dirección dice en qué pestaña estás (#canal, #envivo). Así funcionan los
+   accesos directos del ícono, que prometían abrir el Canal y abrían la portada; y
+   «atrás» vuelve siempre a la portada, sin desandar una por una las pestañas. */
+function switchTab(v,desdeAtras){
+  if(!$('#v-'+v)) v='portada';
+  if(!desdeAtras&&v!==pestana){
+    const url=v==='portada'?location.pathname+location.search:'#'+v;
+    if(pestana==='portada') history.pushState({v},'',url); else history.replaceState({v},'',url);
+  }
+  pestana=v; document.body.classList.remove('con-menu'); $('#btnMas').setAttribute('aria-expanded','false');
+  let fuera=false;
+  $$('#tabs .tab').forEach(t=>{ const si=t.dataset.v===v; t.classList.toggle('on',si); if(si){ t.setAttribute('aria-current','page'); fuera=!t.classList.contains('fijo'); } else t.removeAttribute('aria-current'); });
+  $('#btnMas').classList.toggle('on',fuera);            // en el teléfono, «Más» queda encendido si estás en algo de adentro
   $$('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
-  window.scrollTo({top:0,behavior:'smooth'});
-  if(v==='mundo'){ if(!FEED.length) buildFeed().then(plotMap); else plotMap(); }
+  document.body.classList.toggle('en-portada',v==='portada');
+  window.scrollTo(0,0);
+  if(v==='portada'&&mediosCambiados){ mediosCambiados=false; buildFeed(true); }
+  if(v==='mundo'){ if(!FEED.length) buildFeed().then(verMapa); else verMapa(); }
   if(v!=='canal' && CANAL.on) pararCanal();   // salir del canal calla al reportero
-  if(v==='canal'&&!loaded.canal){ loaded.canal=true; relojCanal(); setInterval(relojCanal,30000); }
+  if(v!=='envivo') apagarTele();              // y salir de la televisión la apaga
+  if(v==='canal'){ if(!loaded.canal){ loaded.canal=true; relojCanal(); setInterval(relojCanal,30000); } pintarPrevia(); }
   if(v==='envivo'&&!loaded.envivo){ loaded.envivo=true; buildEnVivo(); }
   if(v==='video'&&!loaded.video){ loaded.video=true; buildVideos(); }
   if(v==='shorts'&&!loaded.shorts){ loaded.shorts=true; buildShorts(); }
   if(v==='radio'&&!loaded.radio){ loaded.radio=true; buildRadio(); }
   if(v==='canales'&&!loaded.canales){ loaded.canales=true; buildChannels(); }
-  if(v==='prisma'&&!loaded.prisma){ loaded.prisma=true; buildAgenda(); }
+  if(v==='prisma'&&!($('#vocesQ').value||'').trim()) vocesSpectrum();
   if(v==='archivo'&&!loaded.archivo){ loaded.archivo=true; initArchivo(); }
   if(v==='comunidad'&&!loaded.comunidad){ loaded.comunidad=true; initComunidad(); }
 }
@@ -1791,88 +1766,83 @@ function switchTab(v){
 /* ============================================================
    AJUSTES UI
    ============================================================ */
+let mediosCambiados=false;
 function syncSettingsUI(){
   $('#setLang').value=ST.lang; $('#setProxy').value=ST.proxy;
-  if($('#setWorker')) $('#setWorker').value=ST.worker||'';
-  $('#setAuto').classList.toggle('on',!!ST.auto);
-  $('#fCat').value=ST.cat; $('#fReg').value=ST.reg;
-  $$('#biasChips .bchip').forEach(b=>b.classList.toggle('on',b.dataset.b===ST.bias));
-  // fuentes
-  const sp=$('#srcpick'); if(sp && !sp._built){ sp._built=true; sp.innerHTML='';
-    CATALOGO.forEach(o=>{ const l=el('label'); l.innerHTML=`<input type="checkbox" data-id="${o.id}" ${ST.off.includes(o.id)?'':'checked'}> ${esc(o.nombre)} <span style="color:#9a9da4;font-size:11px">· ${esc(o.pais)}</span>`;
-      l.querySelector('input').addEventListener('change',e=>{ const id=e.target.dataset.id; if(e.target.checked)ST.off=ST.off.filter(x=>x!==id); else if(!ST.off.includes(id))ST.off.push(id); save(); });
-      sp.appendChild(l); });
+  $('#setWorker').value=ST.worker||'';
+  $('#setAuto').classList.toggle('on',!!ST.auto); $('#setAuto').setAttribute('aria-checked',!!ST.auto);
+  $('#fCat').value=ST.cat; $('#fReg').value=ST.reg; $('#fBias').value=ST.bias;
+  // los medios que se pueden apagar
+  const sp=$('#srcpick');
+  if(!sp._built&&CATALOGO.length){ sp._built=true; sp.innerHTML='';
+    CATALOGO.slice().sort((a,b)=>a.nombre.localeCompare(b.nombre)).forEach(o=>{ const l=el('label'); l.dataset.b=sinTildes(o.nombre+' '+o.pais); l.innerHTML=`<input type="checkbox" data-id="${o.id}"><i class="r ${biasClass(o)}"></i><span>${esc(o.nombre)}<small>${esc(o.pais)}</small></span>`; sp.appendChild(l); });
+    sp.addEventListener('change',e=>{ const id=e.target.dataset.id; if(!id) return; ST.off=e.target.checked?ST.off.filter(x=>x!==id):[...new Set([...ST.off,id])]; mediosCambiados=true; save(); });
   }
-  // selector de canal para video
-  const fv=$('#fVideo'); if(fv&&!fv._built){ fv._built=true; fv.innerHTML='<option value="">Todos</option>'+CATALOGO.filter(o=>o.yt).map(o=>`<option value="${o.id}">${esc(o.nombre)}</option>`).join(''); }
+  $$('#srcpick input').forEach(i=>{ i.checked=!ST.off.includes(i.dataset.id); });
 }
 function updateNet(){
-  const on=navigator.onLine; const c=$('#netchip');
-  c.className='chip-net '+(on?'on':'off');
-  // de cuándo son los titulares: el robot pasa cada 20 minutos, y eso se dice en vez de esconderlo
-  let edad='';
-  if(ROBOT){ const e=timeAgo(ROBOT.t); edad=' · titulares '+(e==='ahora'?'de ahora':'de hace '+e); }
-  $('#nettxt').textContent=(on?'En línea':'Sin conexión')+edad;
+  const on=navigator.onLine;
+  $('#netchip').className='chip-net '+(on?'on':'off');
+  // de cuándo son los titulares: el robot pasa varias veces al día, y su última vuelta se dice en vez de esconderla
+  const edad=ROBOT?hace(ROBOT.t):'';
+  $('#nettxt').textContent=(on?'':'Sin conexión. ')+(edad?'Titulares de '+edad:on?'Buscando titulares':'');
+  $('#edadTel').textContent=on?edad:'Sin conexión';
 }
 
 /* ============================================================
    ARRANQUE
    ============================================================ */
 function bind(){
-  // tabs
-  $('#tabs').addEventListener('click',e=>{ const t=e.target.closest('.tab'); if(t) switchTab(t.dataset.v); });
-  // filtros portada
-  let qT; $('#q').addEventListener('input',()=>{ clearTimeout(qT); qT=setTimeout(applyFeedFilters,240); });
-  $('#fCat').addEventListener('change',e=>{ ST.cat=e.target.value; save(); applyFeedFilters(); });
-  $('#fReg').addEventListener('change',e=>{ ST.reg=e.target.value; save(); buildFeed(); });
-  $('#biasChips').addEventListener('click',e=>{ const b=e.target.closest('.bchip'); if(!b)return; ST.bias=b.dataset.b; save(); syncSettingsUI(); buildFeed(); });
-  $('#btnRefresh').addEventListener('click',()=>{ Object.keys(memCache).forEach(k=>delete memCache[k]); buildFeed().then(maybeAutoTranslate); });
-  $('#btnWorld').addEventListener('click',worldSearch);
-  $('#viewSeg').addEventListener('click',e=>{ const b=e.target.closest('.segbtn'); if(!b)return; viewMode=b.dataset.view;
-    $$('#viewSeg .segbtn').forEach(x=>x.classList.toggle('on',x===b));
-    $('#viewHint').textContent = viewMode==='historias'?'Agrupada: la misma noticia en varios medios, con sus puntos ciegos.':(viewMode==='guardados'?'Tus noticias guardadas en este dispositivo.':'“Historias” agrupa la misma noticia y avisa de puntos ciegos.');
-    applyFeedFilters(); });
-  $('#q').addEventListener('keydown',e=>{ if(e.key==='Enter'){ clearTimeout(qT); applyFeedFilters(); } });
-  $('#btnMore').addEventListener('click',renderMore);
+  // pestañas
+  $('#tabs').addEventListener('click',e=>{
+    if(e.target.closest('#btnMas')){ const si=document.body.classList.toggle('con-menu'); $('#btnMas').setAttribute('aria-expanded',si); return; }
+    const t=e.target.closest('.tab'); if(!t) return;
+    // en el teléfono, tocar «Portada» estando en ella sube al principio
+    if(t.dataset.v===pestana&&pestana==='portada'){ document.body.classList.remove('con-menu'); if(ancho()) $('#lista').scrollTop=0; else window.scrollTo({top:0,behavior:'smooth'}); return; }
+    switchTab(t.dataset.v);
+  });
+  document.addEventListener('click',e=>{ if(document.body.classList.contains('con-menu')&&!e.target.closest('#tabs')){ document.body.classList.remove('con-menu'); $('#btnMas').setAttribute('aria-expanded','false'); } });
+  window.addEventListener('popstate',()=>{
+    const st=history.state||{};
+    if(!st.ventana) closeModal(true);
+    if(!st.leyendo) cerrarLectura(true);
+    const v=location.hash.slice(1)||'portada'; if(v!==pestana) switchTab(v,true);
+  });
+  /* el nombre de un medio abre su ficha y la cinta guarda, estén donde estén: en
+     Comparar y en el mapa los dos botones se veían y no hacían nada */
+  document.addEventListener('click',e=>{
+    const m=e.target.closest('[data-medio]'); if(m){ abrirMedio(m.dataset.medio); return; }
+    const g=e.target.closest('[data-guardar]'); if(!g) return;
+    const k=g.dataset.guardar, a=[$('#abierta')._a].concat(FEED,ST.saved||[]).find(x=>x&&x.link===k); if(a) toggleSave(a);
+  });
   // canal
   $('#btnCanalOn').addEventListener('click',arrancarCanal);
   $('#btnCanalPausa').addEventListener('click',e=>{
     CANAL.pausado=!CANAL.pausado;
-    e.currentTarget.textContent=CANAL.pausado?'▶ Reanudar':'⏸ Pausar';
+    e.currentTarget.textContent=CANAL.pausado?'Seguir':'Pausar';
     if(CANAL.pausado){ if('speechSynthesis' in window) speechSynthesis.cancel(); }
     else hablarLinea();
   });
   $('#btnCanalSalta').addEventListener('click',()=>{
     if(!CANAL.on) return;
     if('speechSynthesis' in window) speechSynthesis.cancel();
-    CANAL.pausado=false; $('#btnCanalPausa').textContent='⏸ Pausar';
+    CANAL.pausado=false; $('#btnCanalPausa').textContent='Pausar';
     siguienteBloque();
   });
   $('#btnCanalVoces').addEventListener('click',()=>{
     // Voces naturales gratis: no hace falta pagar IA ni claves, hace falta que el
     // SISTEMA tenga instaladas voces neuronales. Cada plataforma las regala.
-    const box=$('#modalBox'); box.className='box';
-    $('#modalInner').innerHTML=`<div style="background:#fff;padding:22px 24px;max-height:80vh;overflow:auto">
-      <h3 style="font-size:17px;font-weight:900;margin-bottom:6px">Cómo poner una voz natural, gratis</h3>
-      <p style="font-size:12.5px;color:var(--gris);line-height:1.6;margin-bottom:14px">
-        La voz no la pone Prisma: la pone tu aparato, y por eso no cuesta nada. Las que traen
-        Windows, Android y iPhone de fábrica suenan a robot, pero <b>los tres regalan voces
-        neuronales</b> mucho mejores. Se instalan una vez y sirven para todo el sistema.</p>
-      <div style="font-size:12.5px;line-height:1.65;display:flex;flex-direction:column;gap:11px">
-        <div><b>🪟 Windows 11</b><br>Configuración → Accesibilidad → Voz → <i>Agregar voces</i>.
-          Busca las que dicen <b>(Natural)</b>, por ejemplo <i>Ximena</i> o <i>Dalia</i>. Descarga y reinicia el navegador.</div>
-        <div><b>🌐 Microsoft Edge</b><br>Abre Prisma en Edge: trae voces neuronales en línea sin instalar nada.
-          Aparecerán aquí marcadas con ★.</div>
-        <div><b>📱 iPhone / iPad</b><br>Ajustes → Accesibilidad → Contenido hablado → Voces → Español →
-          elige una y toca la nube para bajar la versión <b>Premium</b>.</div>
-        <div><b>🤖 Android</b><br>Ajustes → Accesibilidad → Texto a voz → motor de Google →
-          Instalar datos de voz → Español.</div>
-      </div>
-      <p style="font-size:11.5px;color:var(--gris-claro);line-height:1.6;margin-top:14px">
-        Prisma detecta sola las voces buenas y las pone arriba de la lista con una ★.
-        Nada de esto usa internet de pago ni claves: todo corre en tu aparato.</p>
-    </div>`;
-    $('#modal').classList.add('on');
+    abrirVentana(`<div class="ficha">
+      <h3>Cómo poner una voz natural, gratis</h3>
+      <p>La voz no la pone Prisma, la pone tu aparato, y por eso no cuesta nada. Las que vienen de fábrica suenan a robot, pero Windows, iPhone y Android regalan otras mucho mejores. Se instalan una vez y sirven para todo.</p>
+      <dl class="own-body">
+        <div class="own-row"><dt>Microsoft Edge</dt><dd>Abre Prisma en Edge: ya trae voces naturales, sin instalar nada.</dd></div>
+        <div class="own-row"><dt>Windows 11</dt><dd>Configuración, Accesibilidad, Narrador, «Agregar voces naturales». Descarga una en español y reinicia el navegador.</dd></div>
+        <div class="own-row"><dt>iPhone y iPad</dt><dd>Ajustes, Accesibilidad, Contenido hablado, Voces, Español. Toca la nube para bajar la versión mejorada.</dd></div>
+        <div class="own-row"><dt>Android</dt><dd>Ajustes, Accesibilidad, Texto a voz, motor de Google, «Instalar datos de voz», Español.</dd></div>
+      </dl>
+      <p>Prisma las detecta sola y las pone de primeras en la lista.</p>
+    </div>`,'papel');
   });
   $('#canalVoz').addEventListener('change',()=>{
     if(!CANAL.on||CANAL.pausado) return;
@@ -1880,12 +1850,11 @@ function bind(){
     hablarLinea();
   });
   // en vivo
-  $('#fLiveLang').addEventListener('change',buildEnVivo);
+  $('#teleIdiomas').addEventListener('click',e=>{ const b=e.target.closest('[data-l]'); if(b){ teleIdioma=b.dataset.l; buildEnVivo(); } });
   // video
   $('#fVideo').addEventListener('change',e=>buildVideos(e.target.value||null));
-  $('#btnVideoAll').addEventListener('click',()=>{ $('#fVideo').value=''; buildVideos(); });
+  ['#fVideoLang','#fShortLang'].forEach(s=>$(s).addEventListener('change',e=>{ ST.videos=e.target.value; save(); if(loaded.video) buildVideos(); if(loaded.shorts) buildShorts(); }));
   // radio
-  $('#btnRadioReload').addEventListener('click',buildRadio);
   $('#fRadioPais').addEventListener('change',buildRadio);
   let rT; $('#qRadio').addEventListener('input',()=>{ clearTimeout(rT); rT=setTimeout(buildRadio,400); });
   // canales
@@ -1917,17 +1886,19 @@ function bind(){
   $('#btnFcRecent').addEventListener('click',()=>{ $('#fcQ').value=''; buildDesmentidos(''); });
   $('#btnReport').addEventListener('click',submitReport);
   // ajustes
-  $('#setLang').addEventListener('change',e=>{ ST.lang=e.target.value; save(); });
-  $('#setProxy').addEventListener('change',e=>{ ST.proxy=e.target.value; save(); toast('Puente actualizado'); });
-  $('#btnSaveWorker').addEventListener('click',()=>{ ST.worker=($('#setWorker').value||'').trim(); save(); PROXY_WINNER=null; probeDone=null; Object.keys(memCache).forEach(k=>delete memCache[k]); toast(ST.worker?'Puente propio activado ✓':'Puente propio quitado'); });
-  $('#setAuto').addEventListener('click',()=>{ ST.auto=!ST.auto; save(); syncSettingsUI(); if(ST.auto)maybeAutoTranslate(); });
-  $('#btnSaveKey').addEventListener('click',()=>{ setKey($('#setKey').value.trim()); toast($('#setKey').value.trim()?'Clave guardada en este dispositivo':'Clave eliminada'); });
+  $('#setLang').addEventListener('change',e=>{ ST.lang=e.target.value; save(); loaded.video=loaded.shorts=false; if(FEED.length){ armarHistorias(); PORTADA.escogida=false; pintarPortada(); } });   // el titular que da la cara es el del idioma del lector
+  $('#setProxy').addEventListener('change',e=>{ ST.proxy=e.target.value; save(); toast('Intermediario cambiado'); });
+  $('#btnSaveWorker').addEventListener('click',()=>{ ST.worker=($('#setWorker').value||'').trim(); save(); PROXY_WINNER=null; probeDone=null; Object.keys(memCache).forEach(k=>delete memCache[k]); toast(ST.worker?'Tu puente quedó guardado':'Puente quitado'); });
+  $('#setAuto').addEventListener('click',()=>{ ST.auto=!ST.auto; save(); syncSettingsUI(); if(ST.auto){ traducirFilas(); traducirAbierta(true); } });
+  $('#btnSaveKey').addEventListener('click',()=>{ setKey($('#setKey').value.trim()); toast($('#setKey').value.trim()?'Clave guardada en este aparato':'Clave borrada'); });
   $('#btnExport').addEventListener('click',exportData);
   $('#btnImport').addEventListener('click',importData);
   /* "Borrar mis datos" tiene que borrarlo TODO. Antes solo quitaba las
      preferencias (SK) y dejaba atrás la clave de IA, la copia de titulares y la
      memoria de por dónde entra cada medio. Alguien que pulsa este botón para
      dejar limpio un teléfono prestado se iba con su clave puesta. */
+  $('#btnSrcTodos').addEventListener('click',()=>{ ST.off=[]; mediosCambiados=true; save(); syncSettingsUI(); toast('Todos los medios encendidos'); });
+  $('#qSrc').addEventListener('input',e=>{ const q=sinTildes(e.target.value.trim()); $$('#srcpick label').forEach(l=>{ l.hidden=!!q&&!l.dataset.b.includes(q); }); });
   $('#btnClear').addEventListener('click',()=>{
     if(!confirm('¿Borrar TODO lo que Prisma guardó en este aparato?\n\nPreferencias, noticias guardadas, tus municipios, tus reportes, la copia de titulares y —si pusiste una— tu clave de IA.')) return;
     try{
@@ -1937,12 +1908,13 @@ function bind(){
     }catch(e){}
     ST={...defaults}; VIA={};
     if($('#setKey')) $('#setKey').value='';
-    syncSettingsUI(); buildFeed().then(maybeAutoTranslate);
-    toast('Borrado todo: no queda nada de Prisma en este aparato');
+    PORTADA.trad.clear(); PORTADA.solo=null; localChips(); renderReports();
+    syncSettingsUI(); buildFeed(true);
+    toast('Borrado: no queda nada de Prisma en este aparato');
   });
   // modal
   $('#modalX').addEventListener('click',closeModal); $('#modal').addEventListener('click',e=>{ if(e.target.id==='modal')closeModal(); });
-  document.addEventListener('keydown',e=>{ if(e.key==='Escape')closeModal(); });
+  document.addEventListener('keydown',e=>{ if(e.key!=='Escape') return; if($('#modal').classList.contains('on')) closeModal(); else if(document.body.classList.contains('con-menu')) document.body.classList.remove('con-menu'); else cerrarLectura(); });
   // red
   window.addEventListener('online',updateNet); window.addEventListener('offline',updateNet);
 }
@@ -1952,19 +1924,26 @@ function exportData(){
 }
 function importData(){
   const inp=el('input'); inp.type='file'; inp.accept='application/json';
-  inp.onchange=()=>{ const f=inp.files[0]; if(!f)return; const r=new FileReader(); r.onload=()=>{ try{ const d=JSON.parse(r.result); if(d.ST){ ST=Object.assign({},defaults,d.ST); save(); syncSettingsUI(); buildFeed(); toast('Respaldo restaurado'); } }catch(e){ toast('Archivo no válido'); } }; r.readAsText(f); };
+  inp.onchange=()=>{ const f=inp.files[0]; if(!f)return; const r=new FileReader(); r.onload=()=>{ try{ const d=JSON.parse(r.result); if(d.ST){ ST=Object.assign({},defaults,d.ST); save(); syncSettingsUI(); buildFeed(true); localChips(); renderReports(); toast('Copia restaurada'); } }catch(e){ toast('Ese archivo no es una copia de Prisma'); } }; r.readAsText(f); };
   inp.click();
 }
-function clock(){ const d=new Date(); $('#clock').innerHTML=`<b>${d.toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'})}</b><br>${d.toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long'})}`; }
+function clock(){ const d=new Date(); $('#clock').innerHTML=`<b>${d.toLocaleTimeString('es-CO',{hour:'numeric',minute:'2-digit'})}</b><span>${d.toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long'})}</span>`; updateNet(); }
 
+let ultimaCarga=Date.now();
 function init(){
   $('#yr').textContent=new Date().getFullYear();
   $('#chanCount').textContent=CATALOGO.length;
   clock(); setInterval(clock,30000);
-  updateNet();
-  bind();
+  bind(); bindPortada();
   syncSettingsUI();
-  buildFeed().then(maybeAutoTranslate);
+  document.body.classList.add('en-portada');
+  // entrar por un acceso directo (#canal): por debajo queda la portada, para que «atrás» caiga ahí
+  const v=location.hash.slice(1);
+  if(v&&v!=='portada'&&$('#v-'+v)){ history.replaceState({v:'portada'},'',location.pathname+location.search); switchTab(v); }
+  buildFeed();
+  setTimeout(loadEnVivo,1500);        // la lista de canales pesa poco: con ella lista, el muro abre de una
+  // volver a la app después de un rato trae lo nuevo sin tener que tocar nada
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&Date.now()-ultimaCarga>20*60000){ ultimaCarga=Date.now(); buildFeed(); } });
   if('serviceWorker' in navigator){ try{ navigator.serviceWorker.register('sw-prisma.js'); }catch(e){} } // instalable + offline
 }
 async function boot(){

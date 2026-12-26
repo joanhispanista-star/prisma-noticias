@@ -1,35 +1,45 @@
 # Prisma · Noticias del mundo
 
-Un canal de noticias que reúne muchas fuentes del mundo, las **filtra** y **traduce**, las muestra en un **mapa**, e incluye **video, shorts y radio** — y sobre todo, deja ver la **trayectoria y el sesgo (izquierda–derecha)** de cada medio para que el lector decida.
+Las noticias del mundo contadas por 221 medios de todos los lados. Cada historia muestra cuántos la cuentan, desde dónde, **de qué lado está cada medio (izquierda–derecha)** y quién es su dueño, para que el lector decida.
 
 - **App en vivo:** https://joanhispanista-star.github.io/prisma-noticias/
 - **Instalable:** en escritorio (Chrome/Edge → *Instalar*) y en iPhone (Safari → *Añadir a pantalla de inicio*). Funciona **sin internet** una vez abierta (service worker).
 - **Tus datos** (preferencias, guardados, clave de traducción) viven solo en tu dispositivo (localStorage).
 
 ## Estructura del código
-El código está separado para facilitar el diseño y el mantenimiento (se sirve por web; ya **no** se abre por `file://` porque el catálogo se carga por `fetch`):
+Sin compilar y sin dependencias. Se sirve por web; **no** se abre por `file://`, porque los datos se cargan con `fetch`.
 
 | Archivo | Qué es |
 |---|---|
-| `noticias.html` | Cascarón: `<head>` (meta, manifest, fuentes) + el HTML de todas las pestañas. Enlaza `estilos.css` y `app.js`. |
-| `estilos.css` | **Todo el diseño visual** (colores, tipografía, layout). Empieza por las variables en `:root`. |
-| `app.js` | Toda la lógica (feeds, proxies, traducción, mapa, render…). En `boot()` carga el catálogo y arranca. |
-| `catalogo.json` | Los **221 medios** (sesgo, propiedad, país del dueño, RSS…). Una línea JSON por medio. |
-| `envivo.json` | Los **canales de TV que se pueden ver en directo**. No se escribe a mano: lo generan las herramientas. |
-| `sw-prisma.js` | Service worker: hace la app instalable y offline. |
-| `index.html` | Redirección a `noticias.html`. |
-| `cloudflare-worker.js` + `DESPLEGAR-PUENTE.txt` | Puente propio opcional para esquivar los proxies públicos. |
+| `noticias.html` | El cascarón: el HTML de todas las pestañas y los dibujos de la interfaz. Carga los cuatro scripts **en este orden**. |
+| `historias.js` | Qué titulares hablan del mismo hecho, qué es un titular y qué no, y en qué idioma está. No toca el DOM: lo usan igual la app, el robot y el verificador. |
+| `portada.js` | La portada: el orden de las historias, el espectro, la historia abierta. |
+| `mapa.js` + `mundo.json` | El mapa, dibujado por Prisma con datos de Natural Earth (dominio público). |
+| `app.js` | Todo lo demás. En `boot()` carga el catálogo y arranca. |
+| `estilos.css` | Todo el diseño. La cabecera explica las tres reglas de color y de letra. |
+| `catalogo.json` | Los **221 medios** (lado, dueño, país del dueño, RSS…). Una línea por medio. |
+| `envivo.json` | Los canales de televisión. No se escribe a mano: lo generan las herramientas. |
+| `sw-prisma.js` | Hace la app instalable y que abra sin internet. |
+| `privacidad.html` | Qué guarda la app, qué sale de ella y hacia dónde. |
+| `cloudflare-worker.js` + `DESPLEGAR-PUENTE.txt` | Puente propio, opcional, para no depender de los públicos. |
 
-> Para rediseñar la interfaz, casi todo vive en **`estilos.css`** (aspecto) y en el marcado de **`noticias.html`** (estructura). La paleta y las variables están al inicio de `estilos.css`.
+Los cuatro scripts comparten el ámbito global: un `const` con el mismo nombre en dos archivos rompe la página entera.
 
 ## Qué incluye
-- **Portada:** feed agregado de 221 medios, con filtros por tema, región y sesgo, y buscador. Botón "Buscar en el mundo" (GDELT), e **Historias con puntos ciegos**.
-- **Mundo:** mapa con las noticias ubicadas por ciudad/país.
-- **En vivo:** televisión de noticias 24 horas (CNN en Español, RTVE 24H, DW, Al Jazeera, Noticias RCN, CityTv…), cada canal con el **sesgo del medio que emite**.
-- **Video / Shorts:** de canales de noticias de YouTube.
-- **Radio:** emisoras de noticias en vivo (radio-browser).
-- **Canales:** directorio con el medidor de sesgo, la historia, el dueño (y "seguir el dinero") y la credibilidad de cada medio.
-- **Prisma / Archivo / Comunidad:** resumen con IA, hemeroteca y documentales, y noticias locales + desmentidos + reportes ciudadanos.
+- **Portada:** las historias que más medios cuentan. El tamaño del titular sale de cuántos son; nadie las escoge. Abrir una muestra qué titula cada lado.
+- **Mapa:** de qué país habla cada titular.
+- **Comparar:** un tema, contado por cada lado.
+- **En vivo, Canal, Video, Shorts y Radio.** El Canal es un reportero automático que lee en voz alta los titulares, citando al medio.
+- **Medios:** los 221, con su lado, su dueño y quién los clasificó.
+- **Comunidad:** lo de tu municipio, desmentidos, reportes y eventos.
+- **Archivo:** documentales, televisión desde 2009 y portadas de otros días.
+
+## Antes de publicar
+```bash
+node herramientas/verificar.js             # tiene que terminar en 0 FALLOS
+node herramientas/robot-titulares.js       # una vuelta del robot aquí mismo; deja herramientas/salida/titulares.json
+node herramientas/servidor.js              # sirve la carpeta en http://localhost:8203
+```
 
 ## Cómo se decide qué sale en “En vivo”
 No por fama ni por el título de la emisión: **por el reloj**. Las herramientas
@@ -50,8 +60,8 @@ Las dos decisiones a mano están escritas con su motivo en `armar-envivo.js`
 noticias). Si un canal deja de emitir, el reproductor lo dice; para refrescar la
 lista se vuelven a correr los pasos.
 
-## Sobre el sesgo
-Las clasificaciones izquierda–derecha y de credibilidad provienen de terceros (**AllSides**, **Media Bias/Fact Check**, **Ad Fontes Media**) y son orientativas, no un juicio de Prisma. Los medios estatales van marcados como tales, con quién los financia.
+## Sobre el lado de cada medio
+A 119 de los 221 los evalúan clasificadores independientes: **AllSides**, **Media Bias/Fact Check** o **Ad Fontes Media**. A los otros 102, casi todos de Colombia y América Latina, no los mira ninguno, y **su lado y su credibilidad los estimó Prisma** por su dueño, su historia y su línea editorial. La ficha de cada medio dice cuál es el caso. Los estatales van aparte, con el gobierno que los paga.
 
 ---
 Parte de la familia **Joan te presta**.

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Prisma · Noticias del mundo</title>
-<meta name="description" content="Todas las fuentes del mundo en un solo lugar: filtradas, traducidas, en el mapa, y con la historia y el sesgo de cada medio a la vista.">
+<meta name="description" content="Las noticias del mundo contadas por 221 medios de todos los lados. Cada historia muestra quién la cuenta, desde dónde y de quién es ese medio.">
 <meta name="theme-color" content="#17181c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -15,254 +15,275 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400..900&family=JetBrains+Mono:wght@500..700&display=swap" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400..900&family=JetBrains+Mono:wght@500..700&display=swap"></noscript>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap"></noscript>
 <link rel="stylesheet" href="estilos.css">
 </head>
 <body>
-<div class="wrap">
+<!-- los dibujos de la interfaz: un solo juego de trazos, sin emojis (cada aparato los pinta distinto) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-portada" viewBox="0 0 24 24"><rect x="4" y="4.5" width="16" height="15" rx="1.5"/><path d="M7.5 8.5h9M7.5 12h9M7.5 15.5h5"/></symbol>
+    <symbol id="i-mapa" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M3.6 12h16.8M12 3.6c3.4 3 3.4 13.8 0 16.8M12 3.6c-3.4 3-3.4 13.8 0 16.8"/></symbol>
+    <symbol id="i-comparar" viewBox="0 0 24 24"><path d="M6 20v-8.5M12 20V4.5M18 20v-8.5" stroke-width="3"/></symbol>
+    <symbol id="i-envivo" viewBox="0 0 24 24"><rect x="3.6" y="5" width="16.8" height="11.5" rx="1.5"/><path d="M8.5 20h7"/></symbol>
+    <symbol id="i-canal" viewBox="0 0 24 24"><rect x="9" y="3.6" width="6" height="10.4" rx="3"/><path d="M5.8 11.4a6.2 6.2 0 0 0 12.4 0M12 17.6v2.9"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><path d="M7.5 5.2v13.6L18.8 12z"/></symbol>
+    <symbol id="i-shorts" viewBox="0 0 24 24"><rect x="7.2" y="3.6" width="9.6" height="16.8" rx="2"/><path d="M10.8 9.6v4.8l3.4-2.4z"/></symbol>
+    <symbol id="i-radio" viewBox="0 0 24 24"><rect x="3.6" y="8.6" width="16.8" height="11" rx="1.5"/><path d="M6.8 8.6l9.4-4.4M13.6 12.6h3.6M13.6 15.8h3.6"/><circle cx="8.6" cy="14.1" r="2.1"/></symbol>
+    <symbol id="i-medios" viewBox="0 0 24 24"><path d="M5 20V4.6h9V20M14 10h5v10M3.4 20h17.2M8 8.4h3M8 12h3M8 15.6h3"/></symbol>
+    <symbol id="i-comunidad" viewBox="0 0 24 24"><path d="M12 20.8c4.4-4.9 6.7-8.2 6.7-11.1a6.7 6.7 0 0 0-13.4 0c0 2.9 2.3 6.2 6.7 11.1z"/><circle cx="12" cy="9.7" r="2.3"/></symbol>
+    <symbol id="i-archivo" viewBox="0 0 24 24"><path d="M4.7 12.4a7.5 7.5 0 1 0 2-5.6M4.5 4.4v3.4h3.4M12 8.2v4.4l3 1.8"/></symbol>
+    <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7.6h8.6M17.4 7.6H20M4 16.4h2.6M11.4 16.4H20"/><circle cx="15" cy="7.6" r="2.3"/><circle cx="9" cy="16.4" r="2.3"/></symbol>
+    <symbol id="i-mas" viewBox="0 0 24 24"><path d="M4 7.2h16M4 12h16M4 16.8h16"/></symbol>
+    <symbol id="i-buscar" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.2"/><path d="M15.4 15.4l4.8 4.8"/></symbol>
+    <symbol id="i-actualizar" viewBox="0 0 24 24"><path d="M19.4 12.2a7.4 7.4 0 1 1-2-5.3M19.6 4.2v3.6H16"/></symbol>
+    <symbol id="i-guardar" viewBox="0 0 24 24"><path d="M7 4.4h10v15.4l-5-3.7-5 3.7z"/></symbol>
+    <symbol id="i-compartir" viewBox="0 0 24 24"><path d="M12 14.6V4M8.2 7.6L12 3.8l3.8 3.8M5.6 12.4v7h12.8v-7"/></symbol>
+    <symbol id="i-traducir" viewBox="0 0 24 24"><path d="M3.8 6h9.4M8.5 4v2M11.2 6c-.7 3.6-3.3 6.4-6.8 7.7M6.2 9c1.2 2.2 3 3.8 5 4.7M12.4 20l4-9.4 4 9.4M13.8 17h5.2"/></symbol>
+    <symbol id="i-acercar" viewBox="0 0 24 24"><path d="M12 5.5v13M5.500 12h13"/></symbol>
+    <symbol id="i-alejar" viewBox="0 0 24 24"><path d="M5.500 12h13"/></symbol>
+    <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-volver" viewBox="0 0 24 24"><path d="M14.6 5.4L8 12l6.6 6.6"/></symbol>
+    <symbol id="i-pausa" viewBox="0 0 24 24"><path d="M9 5.5v13M15 5.5v13" stroke-width="3"/></symbol>
+  </defs>
+</svg>
 
-  <header>
-    <div class="brand">
-      <div class="seal"><span>P</span></div>
-      <div class="bt"><div class="l1">Prisma</div><div class="l2">Noticias del mundo</div></div>
-    </div>
-    <div class="hstatus">
-      <span class="chip-net" id="netchip"><span class="led"></span><span id="nettxt">Conectando…</span></span>
+<a class="salto" href="#contenido">Saltar a las noticias</a>
+
+<div class="app">
+
+  <div class="lado-menu">
+    <header class="marca">
+      <!-- el mismo dibujo del ícono: izquierda, centro y derecha, y el punto dorado de quien mira -->
+      <svg class="marca-i" viewBox="0 0 512 512" aria-hidden="true"><rect class="marca-f" width="512" height="512" rx="104"/>
+        <path fill="#2b5fd0" d="M113 379V202a38 38 0 0 1 38-38h1a38 38 0 0 1 38 38v177z"/><path fill="#8f949c" d="M218 379V110a38 38 0 0 1 38-38h1a38 38 0 0 1 38 38v269z"/><path fill="#d23b28" d="M323 379V202a38 38 0 0 1 38-38h1a38 38 0 0 1 38 38v177z"/><circle fill="#d9a83e" cx="256.500" cy="41" r="26"/></svg>
+      <h1>Prisma<span class="oculto">, noticias del mundo</span></h1>
+      <span class="marca-edad" id="edadTel" aria-hidden="true"></span>
+      <button class="ico" id="btnFiltros" aria-expanded="false" aria-controls="cajaFiltros"><svg class="i"><use href="#i-buscar"/></svg><span class="oculto">Buscar y filtrar</span></button>
+    </header>
+
+    <nav class="tabs" id="tabs" aria-label="Secciones">
+      <button class="tab on fijo" data-v="portada"><svg class="i"><use href="#i-portada"/></svg><span>Portada</span></button>
+      <button class="tab" data-v="mundo"><svg class="i"><use href="#i-mapa"/></svg><span>Mapa</span></button>
+      <button class="tab fijo" data-v="prisma"><svg class="i"><use href="#i-comparar"/></svg><span>Comparar</span></button>
+      <button class="tab corte fijo" data-v="envivo"><svg class="i"><use href="#i-envivo"/></svg><span>En vivo</span></button>
+      <button class="tab fijo" data-v="canal"><svg class="i"><use href="#i-canal"/></svg><span>Canal</span></button>
+      <button class="tab" data-v="video"><svg class="i"><use href="#i-video"/></svg><span>Video</span></button>
+      <button class="tab" data-v="shorts"><svg class="i"><use href="#i-shorts"/></svg><span>Shorts</span></button>
+      <button class="tab" data-v="radio"><svg class="i"><use href="#i-radio"/></svg><span>Radio</span></button>
+      <button class="tab corte" data-v="canales"><svg class="i"><use href="#i-medios"/></svg><span>Medios</span><span class="b" id="chanCount"></span></button>
+      <button class="tab" data-v="comunidad"><svg class="i"><use href="#i-comunidad"/></svg><span>Comunidad</span></button>
+      <button class="tab" data-v="archivo"><svg class="i"><use href="#i-archivo"/></svg><span>Archivo</span></button>
+      <button class="tab corte" data-v="ajustes"><svg class="i"><use href="#i-ajustes"/></svg><span>Ajustes</span></button>
+      <button class="tab-mas" id="btnMas" aria-expanded="false" aria-controls="tabs"><svg class="i"><use href="#i-mas"/></svg><span>Más</span></button>
+    </nav>
+
+    <div class="pie-menu">
       <div class="clock" id="clock"></div>
+      <div class="chip-net" id="netchip"><span id="nettxt">Buscando titulares</span></div>
+      <a href="privacidad.html">Privacidad</a>
     </div>
-  </header>
-
-  <!-- ticker de ultima hora -->
-  <div class="ticker" id="ticker" style="display:none">
-    <div class="lbl"><span class="dotlive"></span>Última hora</div>
-    <div class="track"><div class="move" id="tickmove"></div></div>
   </div>
 
-  <div class="hero">
-    <h1 class="display">El mundo, <span class="g">sin filtros ocultos</span>.</h1>
-    <p>Todas las fuentes en un solo lugar: noticias, artículos, video, shorts y radio. Filtra por tema y país, tradúcelas a tu idioma, míralas en el mapa, y conoce la <b>historia y el sesgo</b> de cada medio para que tú decidas.</p>
-  </div>
-
-  <!-- pestañas -->
-  <div class="tabs" id="tabs">
-    <button class="tab on" data-v="portada">📰 Portada</button>
-    <button class="tab" data-v="mundo">🗺️ Mundo</button>
-    <button class="tab" data-v="canal">📡 Canal</button>
-    <button class="tab" data-v="envivo">🔴 En vivo</button>
-    <button class="tab" data-v="video">🎬 Video</button>
-    <button class="tab" data-v="shorts">⚡ Shorts</button>
-    <button class="tab" data-v="radio">📻 Radio</button>
-    <button class="tab" data-v="canales">🧭 Canales <span class="b" id="chanCount"></span></button>
-    <button class="tab" data-v="prisma">🧠 Prisma</button>
-    <button class="tab" data-v="archivo">🕰️ Archivo</button>
-    <button class="tab" data-v="comunidad">📍 Comunidad</button>
-    <button class="tab" data-v="ajustes">⚙️ Ajustes</button>
-  </div>
+  <main id="contenido">
 
   <!-- ===================== PORTADA ===================== -->
   <section class="view on" id="v-portada">
-    <div class="filters">
-      <div class="search">
-        <span class="ic">🔎</span>
-        <input id="q" type="search" placeholder="Buscar en las noticias del mundo…" autocomplete="off">
+    <div class="lista" id="lista">
+      <div class="caja-filtros" id="cajaFiltros">
+        <div class="search">
+          <svg class="i"><use href="#i-buscar"/></svg>
+          <input id="q" type="search" placeholder="Buscar en los titulares" aria-label="Buscar en los titulares" autocomplete="off">
+        </div>
+        <div class="tres">
+          <select class="sel" id="fCat" aria-label="Tema">
+            <option value="todas">Temas</option>
+            <option value="mundo">Mundo</option>
+            <option value="politica">Política</option>
+            <option value="economia">Economía</option>
+            <option value="tecnologia">Tecnología</option>
+            <option value="ciencia">Ciencia</option>
+            <option value="deportes">Deportes</option>
+            <option value="cultura">Cultura</option>
+          </select>
+          <select class="sel" id="fReg" aria-label="Región">
+            <option value="todas">Regiones</option>
+            <option value="Colombia">Colombia</option>
+            <option value="Latinoamérica">Latinoamérica</option>
+            <option value="España">España</option>
+            <option value="EE.UU.">Estados Unidos</option>
+            <option value="Reino Unido">Reino Unido</option>
+            <option value="Europa">Europa</option>
+            <option value="Medio Oriente">Medio Oriente</option>
+            <option value="Asia">Asia</option>
+            <option value="Oceanía">Oceanía</option>
+            <option value="África">África</option>
+            <option value="Global">Agencias globales</option>
+          </select>
+          <select class="sel" id="fBias" aria-label="Lado">
+            <option value="all">Lados</option>
+            <option value="izq">Izquierda</option>
+            <option value="ci">Centro-izquierda</option>
+            <option value="centro">Centro</option>
+            <option value="cd">Centro-derecha</option>
+            <option value="der">Derecha</option>
+            <option value="estatal">Medios estatales</option>
+          </select>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btnWorld" hidden>Buscar también fuera de Prisma</button>
       </div>
-      <div class="fgroup"><span>Tema</span>
-        <select class="sel" id="fCat">
-          <option value="todas">Todos</option>
-          <option value="mundo">🌍 Mundo</option>
-          <option value="politica">🏛️ Política</option>
-          <option value="economia">💹 Economía</option>
-          <option value="tecnologia">💻 Tecnología</option>
-          <option value="ciencia">🔬 Ciencia</option>
-          <option value="deportes">⚽ Deportes</option>
-          <option value="cultura">🎭 Cultura</option>
-        </select>
+
+      <div class="lista-cab">
+        <div class="vistas" id="viewSeg">
+          <button class="segbtn on" data-view="historias" aria-pressed="true">Historias</button>
+          <button class="segbtn" data-view="titulares" aria-pressed="false">Lo último</button>
+          <button class="segbtn" data-view="guardados" aria-pressed="false">Guardadas</button>
+          <button class="ico" id="btnRefresh"><svg class="i"><use href="#i-actualizar"/></svg><span class="oculto">Actualizar</span></button>
+        </div>
+        <div class="eje" id="eje" aria-hidden="true"><span>Izquierda</span><span>Centro</span><span>Derecha</span><span class="eje-e">Estatal</span></div>
       </div>
-      <div class="fgroup"><span>Región</span>
-        <select class="sel" id="fReg">
-          <option value="todas">Todas</option>
-          <option value="Colombia">🇨🇴 Colombia</option>
-          <option value="Latinoamérica">Latinoamérica</option>
-          <option value="España">🇪🇸 España</option>
-          <option value="EE.UU.">🇺🇸 EE.UU.</option>
-          <option value="Reino Unido">🇬🇧 Reino Unido</option>
-          <option value="Europa">Europa</option>
-          <option value="Medio Oriente">Medio Oriente</option>
-          <option value="Asia">Asia</option>
-          <option value="Oceanía">Oceanía</option>
-          <option value="África">África</option>
-          <option value="Global">Agencias globales</option>
-        </select>
-      </div>
-      <button class="btn btn-ghost btn-sm" id="btnRefresh">↻ Actualizar</button>
-      <button class="btn btn-negro btn-sm" id="btnWorld" title="Busca en millones de medios del mundo (GDELT)">🌐 Buscar en el mundo</button>
+
+      <p class="leyenda" id="viewHint">Cada raya es un medio, puesta según su lado. El tamaño del titular sale de cuántos lo cuentan: aquí nadie escoge.</p>
+      <div id="chipSolo" class="chip-solo" hidden></div>
+      <button class="novedad" id="novedad" hidden></button>
+      <div id="feed"></div>
+      <div class="loadmore" id="loadmore" style="display:none"><button class="btn btn-ghost" id="btnMore">Ver más</button></div>
     </div>
 
-    <div class="filters" style="padding:10px 14px">
-      <span style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--gris-claro)">Sesgo</span>
-      <div class="biaschips" id="biasChips">
-        <button class="bchip on" data-b="all">Todos</button>
-        <button class="bchip" data-b="izq"><span class="dot" style="background:var(--izq)"></span>Izquierda</button>
-        <button class="bchip" data-b="ci"><span class="dot" style="background:var(--ci)"></span>Centro-izq</button>
-        <button class="bchip" data-b="centro"><span class="dot" style="background:var(--centro)"></span>Centro</button>
-        <button class="bchip" data-b="cd"><span class="dot" style="background:var(--cd)"></span>Centro-der</button>
-        <button class="bchip" data-b="der"><span class="dot" style="background:var(--der)"></span>Derecha</button>
-        <button class="bchip" data-b="estatal"><span class="dot" style="background:var(--estatal)"></span>Estatal</button>
-      </div>
-    </div>
-
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px">
-      <div class="seg" id="viewSeg" style="margin-bottom:0">
-        <button class="segbtn on" data-view="titulares">📰 Titulares</button>
-        <button class="segbtn" data-view="historias">🧩 Historias</button>
-        <button class="segbtn" data-view="guardados">★ Guardados</button>
-      </div>
-      <span style="font-size:12px;color:var(--gris);font-weight:600" id="viewHint">“Historias” agrupa la misma noticia de muchos medios y avisa de los puntos ciegos.</span>
-    </div>
-    <div class="feedgrid" id="feed"></div>
-    <div class="loadmore" id="loadmore" style="display:none">
-      <button class="btn btn-negro" id="btnMore">Ver más noticias</button>
-    </div>
+    <article class="abierta" id="abierta" tabindex="-1" aria-label="Historia abierta"><div class="ab-n"></div></article>
   </section>
 
-  <!-- ===================== MUNDO ===================== -->
-  <section class="view" id="v-mundo">
-    <div class="mapwrap">
-      <div id="map"><div class="mapfallback">Cargando el mapa del mundo…</div></div>
-      <div class="map-leg">
-        <span class="it"><b style="color:var(--negro)">Dónde está pasando</b></span>
-        <span class="it"><span class="d" style="background:var(--izq)"></span>Izquierda</span>
-        <span class="it"><span class="d" style="background:var(--centro)"></span>Centro</span>
-        <span class="it"><span class="d" style="background:var(--der)"></span>Derecha</span>
-        <span class="it"><span class="d" style="background:var(--estatal)"></span>Estatal</span>
-        <span class="it" style="margin-left:auto">El tamaño del punto = número de noticias · toca un punto para ver los titulares.</span>
+  <!-- ===================== MAPA ===================== -->
+  <section class="view con-franja" id="v-mundo">
+    <div class="franja">
+      <header class="cab"><h2>De qué lugares se habla</h2>
+        <p>Las rayas de cada lugar suben según cuántos medios de cada lado lo nombran en sus titulares. Toca uno y lee qué dice cada quien.</p></header>
+      <div class="vistas" id="mapaVistas" role="group" aria-label="Parte del mundo"></div>
+      <div class="mapa" id="mapa"><p class="mapa-aviso">Cargando el mapa</p></div>
+      <div class="mapa-pie">
+        <p class="claves"><span><i class="r izq"></i>Izquierda</span><span><i class="r centro"></i>Centro</span><span><i class="r der"></i>Derecha</span><span><i class="r estatal"></i>Estatal</span></p>
+        <p class="letra" id="mapaDato"></p>
       </div>
     </div>
+    <div id="mapaLugar" tabindex="-1"></div>
   </section>
 
   <!-- ===================== CANAL (reportero automático) ===================== -->
   <section class="view" id="v-canal">
+    <header class="cab"><h2>El canal de Prisma</h2>
+      <p>Un reportero automático lee en voz alta las historias que más medios están contando. No redacta: cita titulares, y dice de quién es cada uno.</p></header>
     <div class="canal-wrap">
       <div class="canal-tele">
         <div class="canal-video" id="canalVideo">
           <div class="canal-apagado" id="canalApagado">
-            <div class="ic">📡</div>
-            <p>El canal lee en voz alta las noticias que más medios están cubriendo ahora mismo.<br>
-               <b>Nadie elige por ti:</b> abre la historia con más fuentes independientes, y se ve por qué.</p>
-            <button class="btn btn-negro" id="btnCanalOn">▶ Entrar al canal</button>
-            <div class="canal-nota">El navegador exige que toques para permitir el sonido.</div>
+            <div id="canalAbre"></div>
+            <p class="canal-entrar"><button class="btn btn-claro" id="btnCanalOn">Entrar al canal</button>
+              <span class="canal-nota">Suena en voz alta: sube el volumen.</span></p>
           </div>
         </div>
         <div class="canal-aviso" id="canalAviso" hidden></div>
       </div>
 
       <div class="canal-guion">
-        <div class="canal-vivo"><span class="lv-dot"></span> EN EL AIRE <span class="canal-reloj" id="canalReloj"></span></div>
+        <div class="canal-vivo">Guion <span class="canal-reloj" id="canalReloj"></span></div>
         <div id="canalLineas" class="canal-lineas"></div>
         <div class="canal-mandos" id="canalMandos" hidden>
-          <button class="btn btn-ghost btn-sm" id="btnCanalPausa">⏸ Pausar</button>
-          <button class="btn btn-ghost btn-sm" id="btnCanalSalta">⏭ Siguiente historia</button>
-          <div class="fgroup" style="margin-left:auto"><span>Voz</span>
-            <select class="sel" id="canalVoz"></select>
-          </div>
-          <button class="btn btn-ghost btn-sm" id="btnCanalVoces">¿Voz robótica?</button>
+          <button class="btn btn-ghost btn-sm" id="btnCanalPausa">Pausar</button>
+          <button class="btn btn-ghost btn-sm" id="btnCanalSalta">Siguiente historia</button>
+          <label class="fgroup"><span>Voz</span><select class="sel" id="canalVoz"></select></label>
+          <button class="btn btn-ghost btn-sm" id="btnCanalVoces">¿Suena a robot?</button>
         </div>
       </div>
-    </div>
+      <div class="canal-porque" id="canalPorque" hidden></div>
 
-    <div class="canal-porque" id="canalPorque" hidden></div>
-
-    <div class="canal-pie">
-      <b>Cómo se elige lo que suena, sin que intervenga nadie.</b>
-      El canal agrupa los titulares que hablan del mismo hecho y los ordena por
-      <b>cuántos medios independientes lo cubren</b>, de cuántos países y de cuántas posiciones del espectro,
-      dando más peso a lo más reciente. Con los mismos titulares, el resultado siempre es el mismo.
-      <b>El reportero no redacta: cita.</b> Lo que oyes entre comillas es el titular literal del medio, sin reescribir,
-      y detrás va siempre quién lo publicó y cómo está clasificado. Prisma no añade hechos.
+      <div class="canal-pie">
+        <h3>Cómo se escoge lo que suena, sin que intervenga nadie</h3>
+        <p>Son las mismas historias de la portada y van en el mismo orden: por cuántos medios las cuentan, de cuántos países y de cuántos lados, con más peso para lo reciente. Con los mismos titulares, el resultado siempre es el mismo.</p>
+        <p>Lo que oyes entre comillas es el titular literal, y detrás va siempre quién lo publicó y cómo está clasificado. Prisma no añade hechos.</p>
+      </div>
     </div>
   </section>
 
   <!-- ===================== EN VIVO ===================== -->
-  <section class="view" id="v-envivo">
-    <div class="filters">
-      <div class="fgroup"><span>Idioma</span>
-        <select class="sel" id="fLiveLang">
-          <option value="">Todos</option>
-          <option value="es">🗣️ Español</option>
-          <option value="en">Inglés</option>
-          <option value="otros">Otros idiomas</option>
-        </select>
+  <section class="view con-franja" id="v-envivo">
+    <div class="franja">
+      <header class="cab"><h2>Televisión en vivo</h2>
+        <p>Canales de noticias que emiten sin parar. Cada uno lleva el lado del medio que lo emite: ver televisión también es escoger quién te la cuenta.</p></header>
+      <div class="vistas" id="teleIdiomas" role="group" aria-label="Idioma de los canales"></div>
+      <div class="tele" id="tele">
+        <div class="tele-izq" id="teleIzq" hidden>
+          <div class="tele-pantalla" id="telePantalla"></div>
+          <div class="tele-mas" id="teleMas"></div>
+        </div>
+        <div class="livegrid" id="livelist"></div>
       </div>
-      <span style="font-size:12px;color:var(--gris);font-weight:600">Canales de noticias que emiten sin parar. Toca uno y se abre aquí mismo.</span>
-    </div>
-    <div class="livegrid" id="livelist"></div>
-    <div style="margin-top:16px;font-size:11.5px;color:var(--gris);font-weight:600;line-height:1.5">
-      Cada tarjeta lleva el <b>sesgo del medio que emite</b>, igual que en la Portada: ver televisión también es elegir quién te la cuenta.
-      Los días al aire son los que lleva esa señal encendida sin cortarse — es la prueba de que es un canal continuo y no una transmisión suelta.
-      Si un canal para su emisión, el reproductor lo dirá.
+      <p class="letra" id="teleNota">La imagen de cada canal es la carátula que él mismo le pone a su emisión, no lo que está saliendo en este momento: para eso hay que abrirlo. Si un canal apagó su señal, el reproductor lo dice.</p>
     </div>
   </section>
 
   <!-- ===================== VIDEO ===================== -->
   <section class="view" id="v-video">
+    <header class="cab"><h2>Lo último en video</h2><p>Los videos más recientes de los canales de YouTube de los medios.</p></header>
     <div class="filters">
-      <div class="fgroup"><span>Canal</span>
-        <select class="sel" id="fVideo"></select>
-      </div>
-      <button class="btn btn-ghost btn-sm" id="btnVideoAll">🎬 Todos los canales</button>
-      <span style="font-size:12px;color:var(--gris);font-weight:600">Video en vivo y bajo demanda de canales de noticias.</span>
+      <label class="fgroup"><span>Canal</span><select class="sel" id="fVideo"></select></label>
+      <label class="fgroup" hidden><span>Idioma</span><select class="sel" id="fVideoLang"></select></label>
     </div>
     <div class="vgrid" id="videos"></div>
   </section>
 
   <!-- ===================== SHORTS ===================== -->
   <section class="view" id="v-shorts">
-    <div style="margin-bottom:12px;font-size:13px;color:var(--gris);font-weight:600">Noticias en 60 segundos. Desliza →</div>
+    <header class="cab"><h2>Shorts</h2><p>Los videos cortos que los medios publican en YouTube, del más nuevo al más viejo.</p></header>
+    <div class="filters">
+      <label class="fgroup" hidden><span>Idioma</span><select class="sel" id="fShortLang"></select></label>
+    </div>
     <div class="shortsrail" id="shorts"></div>
-    <div class="vgrid" id="shortsGrid" style="margin-top:18px"></div>
   </section>
 
   <!-- ===================== RADIO ===================== -->
   <section class="view" id="v-radio">
+    <header class="cab"><h2>Radio de noticias</h2><p>Emisoras de todo el mundo, en directo. Puedes seguir leyendo mientras suenan.</p></header>
     <div class="filters">
-      <div class="fgroup"><span>País</span>
+      <div class="search">
+        <svg class="i"><use href="#i-buscar"/></svg>
+        <input id="qRadio" type="search" placeholder="Buscar emisora: Caracol, BBC…" aria-label="Buscar emisora" autocomplete="off">
+      </div>
+      <label class="fgroup"><span>De dónde</span>
         <select class="sel" id="fRadioPais">
+          <option value="es">En español</option>
           <option value="">Todo el mundo</option>
-          <option value="Colombia">🇨🇴 Colombia</option>
-          <option value="Spain">🇪🇸 España</option>
-          <option value="Mexico">🇲🇽 México</option>
-          <option value="Argentina">🇦🇷 Argentina</option>
-          <option value="The United States Of America">🇺🇸 EE.UU.</option>
-          <option value="United Kingdom">🇬🇧 Reino Unido</option>
+          <option value="CO">Colombia</option>
+          <option value="AR">Argentina</option>
+          <option value="CL">Chile</option>
+          <option value="ES">España</option>
+          <option value="US">Estados Unidos</option>
+          <option value="MX">México</option>
+          <option value="PE">Perú</option>
+          <option value="GB">Reino Unido</option>
+          <option value="VE">Venezuela</option>
         </select>
-      </div>
-      <div class="search" style="max-width:320px">
-        <span class="ic">🔎</span>
-        <input id="qRadio" type="search" placeholder="Buscar emisora (ej. Caracol, BBC)…" autocomplete="off">
-      </div>
-      <button class="btn btn-ghost btn-sm" id="btnRadioReload">↻ Buscar emisoras</button>
+      </label>
     </div>
     <div class="radiolist" id="radiolist"></div>
   </section>
 
-  <!-- ===================== CANALES ===================== -->
+  <!-- ===================== MEDIOS ===================== -->
   <section class="view" id="v-canales">
-    <div class="note" style="margin-bottom:16px">
-      <b>Cómo leer el sesgo.</b> La posición izquierda–derecha y la credibilidad de cada medio provienen de clasificadores independientes
-      (<b>AllSides</b>, <b>Media Bias/Fact Check</b>, <b>Ad Fontes Media</b>), no de un juicio de Prisma. Son orientativas: un medio puede tener
-      noticias más neutrales que su página de opinión. La idea es que <b>tú</b> compares y decidas.
-      <br><br>
-      <b>Sigue el dinero.</b> En cada canal, abre <b>“¿Quién está detrás?”</b> para ver quién lo <b>posee</b>, a qué <b>grupo económico</b> pertenece
-      (y qué otros negocios tiene), <b>cómo se financia</b> y los <b>posibles conflictos de interés</b> — porque quién paga y quién manda
-      también influye en cómo se cuenta la noticia. Esos datos vienen de fuentes públicas (Media Ownership Monitor, MBFC, prensa) y son informativos.
-    </div>
+    <header class="cab"><h2>Los medios que lee Prisma</h2>
+      <p id="balanzaTxt">De dónde es cada uno, hacia qué lado se inclina y de quién es.</p></header>
+    <div class="balanza" id="balanza" aria-hidden="true"></div>
+    <details class="saber"><summary>De dónde sale el lado de cada medio</summary>
+      <p id="saberTxt"></p>
+      <p>Es una orientación, no una sentencia: un medio puede tener noticias más neutrales que su página de opinión.</p>
+      <p>En «Quién está detrás» se ve quién es el dueño, a qué grupo económico pertenece, cómo se financia y qué intereses puede tener. Esos datos vienen de fuentes públicas (Media Ownership Monitor, MBFC y prensa).</p>
+    </details>
     <div class="filters">
       <div class="search">
-        <span class="ic">🔎</span>
-        <input id="qChan" type="search" placeholder="Buscar un canal…" autocomplete="off">
+        <svg class="i"><use href="#i-buscar"/></svg>
+        <input id="qChan" type="search" placeholder="Buscar un medio o un país" aria-label="Buscar un medio o un país" autocomplete="off">
       </div>
-      <div class="fgroup"><span>Sesgo</span>
+      <label class="fgroup"><span>Lado</span>
         <select class="sel" id="fChanBias">
           <option value="all">Todos</option>
           <option value="izq">Izquierda</option>
@@ -272,288 +293,257 @@
           <option value="der">Derecha</option>
           <option value="estatal">Estatal</option>
         </select>
-      </div>
-      <div class="fgroup"><span>Orden</span>
+      </label>
+      <label class="fgroup"><span>Orden</span>
         <select class="sel" id="fChanSort">
-          <option value="bias">Por sesgo (izq → der)</option>
+          <option value="bias">De izquierda a derecha</option>
           <option value="name">Alfabético</option>
           <option value="country">Por país</option>
           <option value="duenopais">Por país del dueño</option>
-          <option value="year">Más antiguos primero</option>
+          <option value="year">Los más antiguos primero</option>
         </select>
-      </div>
+      </label>
     </div>
     <div class="changrid" id="channels"></div>
   </section>
 
-  <!-- ===================== PRISMA (contenido propio) ===================== -->
+  <!-- ===================== COMPARAR (contenido propio) ===================== -->
   <section class="view" id="v-prisma">
-    <div class="seg" id="prismaSeg">
-      <button class="segbtn on" data-s="resumen">📋 Resumen del día</button>
-      <button class="segbtn" data-s="voces">🔀 El mismo hecho, muchas voces</button>
-      <button class="segbtn" data-s="agenda">📅 Eventos que conectan</button>
+    <header class="cab"><h2>Comparar</h2><p>El mismo tema, contado por cada lado. Escribe uno y mira qué dice cada quien.</p></header>
+    <div class="vistas" id="prismaSeg">
+      <button class="segbtn on" data-s="voces">Cada lado</button>
+      <button class="segbtn" data-s="resumen">Resumen con IA</button>
     </div>
 
-    <!-- Resumen del día (IA) -->
-    <div class="seg-view on" id="s-resumen">
-      <div class="note" style="margin-bottom:14px">
-        <b>Resumen neutral del día.</b> Prisma lee los titulares de todos sus medios (de izquierda, centro y derecha) y, con IA, redacta un resumen <b>neutral y preciso</b> de lo que pasa en el mundo. Se basa <b>solo</b> en esos titulares reales; es un apoyo, no la verdad absoluta — verifica en las fuentes.
+    <div class="seg-view on" id="s-voces">
+      <div class="filters">
+        <div class="search"><svg class="i"><use href="#i-buscar"/></svg><input id="vocesQ" type="search" placeholder="Un tema: Ucrania, inflación…" aria-label="Tema para comparar" autocomplete="off"></div>
+        <button class="btn btn-negro btn-sm" id="btnVoces">Comparar</button>
+        <button class="btn btn-ghost btn-sm" id="btnVocesIA">Analizar con IA</button>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px">
-        <button class="btn btn-negro" id="btnResumen">✨ Generar resumen neutral</button>
-        <span style="font-size:12px;color:var(--gris);font-weight:600">Usa tu clave de IA (Ajustes). Tarda unos segundos.</span>
+      <div id="vocesOut"></div>
+      <div id="vocesSpectrum"></div>
+    </div>
+
+    <div class="seg-view" id="s-resumen">
+      <p class="note">Prisma toma titulares de todos los lados, con un tope por medio para que ninguno domine, y una IA redacta un resumen neutral usando solo esos titulares. Es un apoyo, no una fuente: puede equivocarse.</p>
+      <div class="filters">
+        <button class="btn btn-negro" id="btnResumen">Escribir el resumen</button>
+        <span class="letra">Usa tu clave de IA, que se pone en Ajustes.</span>
       </div>
       <div id="resumenOut"></div>
-    </div>
-
-    <!-- El mismo hecho, muchas voces -->
-    <div class="seg-view" id="s-voces">
-      <div class="note" style="margin-bottom:14px">
-        <b>El mismo hecho, muchas voces.</b> Escribe un tema y Prisma reúne cómo lo cuentan los medios de <b>izquierda, centro y derecha</b>, lado a lado. Con IA, además resume los <b>hechos en común</b>, cómo lo <b>enmarca cada lado</b> y una <b>síntesis neutral</b>.
-      </div>
-      <div class="filters" style="margin-bottom:14px">
-        <div class="search"><span class="ic">🔎</span><input id="vocesQ" type="search" placeholder="Un tema: Petro, Ucrania, inflación, elecciones…" autocomplete="off"></div>
-        <button class="btn btn-negro btn-sm" id="btnVoces">Ver el espectro</button>
-        <button class="btn btn-ghost btn-sm" id="btnVocesIA">🧠 Analizar con IA</button>
-      </div>
-      <div id="vocesSpectrum"></div>
-      <div id="vocesOut"></div>
-    </div>
-
-    <!-- Eventos que conectan -->
-    <div class="seg-view" id="s-agenda">
-      <div class="note" style="margin-bottom:14px">
-        <b>Eventos que conectan.</b> Prisma añade su propia agenda de <b>próximos eventos de tecnología, IA, startups y encuentros</b> (con fecha verificada) para que no te pierdas dónde está pasando y a dónde conectarte —presencial o en línea.
-      </div>
-      <div class="filters" style="margin-bottom:14px">
-        <div class="fgroup"><span>Tipo</span>
-          <select class="sel" id="agendaTipo">
-            <option value="todos">Todos</option>
-            <option value="tech">💻 Tecnología</option>
-            <option value="ia">🤖 IA</option>
-            <option value="startup">🚀 Startups</option>
-            <option value="gaming">🎮 Gaming</option>
-            <option value="summit">🌐 Cumbres</option>
-            <option value="networking">🤝 Networking</option>
-            <option value="ciencia">🔬 Ciencia</option>
-            <option value="cultura">🎭 Cultura</option>
-          </select>
-        </div>
-        <label style="display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;color:var(--gris)"><input type="checkbox" id="agendaOnline" style="accent-color:var(--negro)"> Solo con acceso en línea</label>
-      </div>
-      <div class="agendagrid" id="agendaGrid"></div>
     </div>
   </section>
 
   <!-- ===================== ARCHIVO (histórico) ===================== -->
   <section class="view" id="v-archivo">
-    <div class="seg" id="archivoSeg">
-      <button class="segbtn on" data-s="hemeroteca">📰 Hemeroteca</button>
-      <button class="segbtn" data-s="docs">📼 Documentales</button>
-      <button class="segbtn" data-s="undia">⏳ Un día como hoy</button>
+    <header class="cab"><h2>Archivo</h2><p>Cómo se contaban las noticias en otras épocas.</p></header>
+    <div class="vistas" id="archivoSeg">
+      <button class="segbtn on" data-s="docs">Documentales</button>
+      <button class="segbtn" data-s="hemeroteca">Hemeroteca</button>
+      <button class="segbtn" data-s="undia">Portadas de antes</button>
     </div>
 
-    <!-- Hemeroteca: noticias antiguas -->
-    <div class="seg-view on" id="s-hemeroteca">
-      <div class="note" style="margin-bottom:14px">
-        <b>Noticias de otras épocas.</b> Busca un tema y Prisma lo rastrea en el <b>archivo de televisión</b> (miles de emisiones reales de CNN, BBC, DW… desde 2009) y en la prensa histórica. Puedes <b>ver los clips</b> tal como se emitieron.
+    <div class="seg-view" id="s-hemeroteca">
+      <p class="note">Busca un tema en el archivo de televisión de Internet Archive: Univision, Telemundo, teleSUR, CNN o la BBC, desde 2009 y tal como salieron al aire.</p>
+      <div class="filters">
+        <div class="search"><svg class="i"><use href="#i-buscar"/></svg><input id="hemQ" type="search" placeholder="Un tema: mineros, elecciones…" aria-label="Tema histórico" autocomplete="off"></div>
+        <label class="fgroup"><span>Año</span><select class="sel" id="hemYear"><option value="">Cualquiera</option></select></label>
+        <button class="btn btn-negro btn-sm" id="btnHem">Buscar</button>
       </div>
-      <div class="filters" style="margin-bottom:14px">
-        <div class="search"><span class="ic">🔎</span><input id="hemQ" type="search" placeholder="Un tema histórico: muro de Berlín, 11-S, elecciones…" autocomplete="off"></div>
-        <div class="fgroup"><span>Año</span>
-          <select class="sel" id="hemYear"><option value="">Cualquiera</option></select>
-        </div>
-        <button class="btn btn-negro btn-sm" id="btnHem">Buscar en la historia</button>
-      </div>
+      <div class="ev-chips" id="hemIdeas"></div>
       <div id="hemOut"></div>
     </div>
 
-    <!-- Documentales -->
-    <div class="seg-view" id="s-docs">
-      <div class="note" style="margin-bottom:14px">
-        <b>Documentales difíciles de encontrar.</b> Una selección curada de grandes documentales históricos (de dominio público) que puedes ver aquí mismo, y una búsqueda en archivos de confianza (Prelinger, NASA, archivos nacionales). <b>Prisma cura esta lista;</b> los resultados de búsqueda son archivos de terceros.
-      </div>
-      <div class="filters" style="margin-bottom:14px">
-        <div class="search"><span class="ic">🔎</span><input id="docQ" type="search" placeholder="Busca en archivos históricos: espacio, guerra fría, ciencia…" autocomplete="off"></div>
+    <div class="seg-view on" id="s-docs">
+      <p class="note">Se ven aquí mismo. Los destacados los escogió Prisma; el buscador mira en los archivos de la NASA, Prelinger y los Archivos Nacionales de Estados Unidos.</p>
+      <div class="filters">
+        <div class="search"><svg class="i"><use href="#i-buscar"/></svg><input id="docQ" type="search" placeholder="Espacio, guerra fría, ciencia…" aria-label="Buscar documentales" autocomplete="off"></div>
         <button class="btn btn-negro btn-sm" id="btnDoc">Buscar</button>
-        <button class="btn btn-ghost btn-sm" id="btnDocFeat">★ Destacados</button>
+        <button class="btn btn-ghost btn-sm" id="btnDocFeat">Ver los destacados</button>
       </div>
-      <div id="docTitulo" style="font-weight:800;font-size:14px;margin:4px 0 12px">★ Documentales destacados</div>
-      <div class="vgrid" id="docGrid"></div>
+      <h3 class="arch-h" id="docTitulo">Documentales destacados</h3>
+      <div class="docs" id="docGrid"></div>
     </div>
 
-    <!-- Un día como hoy (Wayback) -->
     <div class="seg-view" id="s-undia">
-      <div class="note" style="margin-bottom:14px">
-        <b>¿Cómo se informaba ese día?</b> Elige una fecha y un periódico y Prisma abre su <b>portada archivada</b> tal como estaba, gracias a la Wayback Machine (Internet Archive). Ideal para revivir un día histórico.
+      <p class="note">Escoge una fecha y un periódico, y mira cómo se veía su página ese día. Las copias las guarda la Wayback Machine, de Internet Archive.</p>
+      <div class="filters">
+        <label class="fgroup"><span>Fecha</span><input class="sel" id="wbDate" type="date"></label>
+        <label class="fgroup"><span>Periódico</span><select class="sel" id="wbSrc"></select></label>
+        <button class="btn btn-negro btn-sm" id="btnWb">Ver la portada</button>
       </div>
-      <div class="filters" style="margin-bottom:14px">
-        <div class="fgroup"><span>Fecha</span><input class="sel" id="wbDate" type="date"></div>
-        <div class="fgroup"><span>Periódico</span><select class="sel" id="wbSrc"></select></div>
-        <button class="btn btn-negro btn-sm" id="btnWb">Ver la portada de ese día</button>
-      </div>
-      <div class="ev-chips" style="margin-bottom:14px" id="wbPresets"></div>
+      <div class="ev-chips" id="wbPresets"></div>
       <div id="wbOut"></div>
     </div>
   </section>
 
   <!-- ===================== COMUNIDAD (local + verificación) ===================== -->
   <section class="view" id="v-comunidad">
-    <div class="seg" id="comunidadSeg">
-      <button class="segbtn on" data-s="local">🏘️ Mi pueblo</button>
-      <button class="segbtn" data-s="desmentidos">🔍 Desmentidos</button>
-      <button class="segbtn" data-s="reportar">✍️ Reportar</button>
+    <header class="cab"><h2>Comunidad</h2><p>Lo de tu municipio, lo ya desmentido, tus reportes y los eventos que vienen.</p></header>
+    <div class="vistas" id="comunidadSeg">
+      <button class="segbtn on" data-s="local">Mi pueblo</button>
+      <button class="segbtn" data-s="desmentidos">Desmentidos</button>
+      <button class="segbtn" data-s="reportar">Reportar</button>
+      <button class="segbtn" data-s="agenda">Eventos</button>
     </div>
 
-    <!-- Mi pueblo: noticias hiperlocales -->
     <div class="seg-view on" id="c-local">
-      <div class="note" style="margin-bottom:14px">
-        <b>Noticias de tu pueblo.</b> Escribe tu municipio o vereda y Prisma busca lo que se dice de él en medios regionales y locales — hasta los pueblos más pequeños. Tu lugar se guarda en el dispositivo.
-      </div>
-      <div class="filters" style="margin-bottom:14px">
-        <div class="search"><span class="ic">📍</span><input id="localQ" type="search" placeholder="Tu municipio: Sincelejo, Quibdó, La Ceja, Aguadas…" autocomplete="off"></div>
+      <p class="note">Escribe tu municipio y Prisma busca qué se dice de él en los medios regionales. Tu lugar se guarda solo en este aparato.</p>
+      <div class="filters">
+        <div class="search"><svg class="i"><use href="#i-buscar"/></svg><input id="localQ" type="search" placeholder="Tu municipio: Sincelejo, Quibdó…" aria-label="Tu municipio" autocomplete="off"></div>
         <button class="btn btn-negro btn-sm" id="btnLocal">Ver mi pueblo</button>
       </div>
-      <div class="ev-chips" id="localChips" style="margin-bottom:14px"></div>
+      <div class="ev-chips" id="localChips"></div>
+      <div id="localIdeas"></div>
       <div id="localOut"></div>
     </div>
 
-    <!-- Desmentidos: fact-checks -->
     <div class="seg-view" id="c-desmentidos">
-      <div class="note" style="margin-bottom:14px">
-        <b>Aclarar y desmentir bulos.</b> Aquí se reúnen los chequeos de <b>verificadores profesionales</b> (Colombiacheck, Maldita, Chequeado, AFP Factual, Snopes…). ¿Te llegó algo por WhatsApp? Búscalo antes de reenviarlo.
-      </div>
-      <div class="filters" style="margin-bottom:14px">
-        <div class="search"><span class="ic">🔎</span><input id="fcQ" type="search" placeholder="¿Es verdad que…? Pega el bulo o unas palabras clave" autocomplete="off"></div>
+      <p class="note">Chequeos de verificadores profesionales: Colombiacheck, Maldita, Chequeado, AFP Factual, Snopes y otros. ¿Te llegó algo por WhatsApp? Búscalo antes de reenviarlo.</p>
+      <div class="filters">
+        <div class="search"><svg class="i"><use href="#i-buscar"/></svg><input id="fcQ" type="search" placeholder="Unas palabras del rumor" aria-label="Buscar un rumor" autocomplete="off"></div>
         <button class="btn btn-negro btn-sm" id="btnFc">Buscar chequeos</button>
-        <button class="btn btn-ghost btn-sm" id="btnFcRecent">Últimos desmentidos</button>
+        <button class="btn btn-ghost btn-sm" id="btnFcRecent">Ver los últimos</button>
       </div>
       <div id="fcOut"></div>
     </div>
 
-    <!-- Reportar: periodismo ciudadano + verificación -->
     <div class="seg-view" id="c-reportar">
-      <div class="note" style="margin-bottom:14px">
-        <b>Reporta lo que ves.</b> Cualquiera puede escribir una noticia de su barrio o pueblo. Prisma la marca como <b>“sin verificar”</b> y le hace una <b>revisión con IA</b> que la compara con las noticias reales, señala lo que se puede comprobar y las alertas. La IA <b>no confirma hechos</b>: te ayuda a verificar. Todo se guarda en tu dispositivo.
-      </div>
+      <p class="note">Escribe una noticia de tu barrio o pueblo. Queda marcada como «sin verificar» y, si pusiste una clave de IA, puedes pedir una revisión que la compara con los titulares reales. La IA no confirma hechos: te ayuda a verificarlos. Todo se guarda en tu aparato.</p>
       <div class="card">
-        <div class="row" style="border:none;padding:0 0 10px;display:block">
-          <input class="txin" id="repTitle" type="text" placeholder="Titular: ¿qué pasó?" style="margin-bottom:8px;font-family:'Inter'">
-          <textarea class="txin" id="repBody" rows="4" placeholder="Cuéntalo con detalle: qué, quién, cuándo, dónde. Sé factual; evita acusar a personas sin pruebas." style="font-family:'Inter';resize:vertical"></textarea>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-            <input class="txin" id="repPlace" type="text" placeholder="📍 Lugar (municipio)" style="flex:1;min-width:150px;font-family:'Inter'">
-            <input class="txin" id="repLink" type="url" placeholder="🔗 Enlace o fuente (opcional)" style="flex:2;min-width:180px;font-family:'JetBrains Mono';font-size:12px">
-          </div>
+        <label class="campo"><span>¿Qué pasó?</span><input class="txin" id="repTitle" type="text" placeholder="En una frase, como un titular"></label>
+        <label class="campo"><span>Cuéntalo con detalle</span><textarea class="txin" id="repBody" rows="4" placeholder="Qué, quién, cuándo y dónde. No acuses a nadie sin pruebas."></textarea></label>
+        <div class="dos">
+          <label class="campo"><span>Lugar</span><input class="txin" id="repPlace" type="text" placeholder="Municipio"></label>
+          <label class="campo"><span>Enlace o fuente, si tienes</span><input class="txin" id="repLink" type="url" placeholder="https://"></label>
         </div>
-        <div class="row" style="border:none;padding-top:6px">
-          <div class="desc">La revisión con IA usa tu clave (Ajustes). Sin clave puedes guardar el reporte, pero no se revisa.</div>
-          <button class="btn btn-negro btn-sm" id="btnReport">🔎 Enviar a verificación</button>
-        </div>
+        <button class="btn btn-negro" id="btnReport">Guardar el reporte</button>
       </div>
       <div id="repOut"></div>
-      <div class="arch-h" id="repListH" style="display:none">📋 Mis reportes</div>
+      <h3 class="arch-h" id="repListH" style="display:none">Mis reportes</h3>
       <div id="repList"></div>
+    </div>
+
+    <div class="seg-view" id="c-agenda">
+      <p class="note">Próximos encuentros de tecnología, IA y startups, en persona o en línea. Confirma la fecha en la página del evento antes de comprar un pasaje.</p>
+      <div class="filters">
+        <label class="fgroup"><span>Tipo</span>
+          <select class="sel" id="agendaTipo">
+            <option value="todos">Todos</option>
+            <option value="tech">Tecnología</option>
+            <option value="ia">Inteligencia artificial</option>
+            <option value="startup">Startups</option>
+            <option value="gaming">Videojuegos</option>
+            <option value="summit">Cumbres</option>
+            <option value="networking">Contactos</option>
+            <option value="ciencia">Ciencia</option>
+            <option value="cultura">Cultura</option>
+          </select>
+        </label>
+        <label class="marcar"><input type="checkbox" id="agendaOnline"> Solo los que se pueden seguir en línea</label>
+      </div>
+      <div class="agendagrid" id="agendaGrid"></div>
     </div>
   </section>
 
   <!-- ===================== AJUSTES ===================== -->
   <section class="view" id="v-ajustes">
+    <header class="cab"><h2>Ajustes</h2><p>Todo se guarda en este aparato. Prisma no tiene cuentas ni servidor propio.</p></header>
+
+    <div class="ajustes">
     <div class="card">
-      <h3>🌐 Idioma y traducción</h3>
-      <div class="sub">Prisma trae noticias de todo el mundo. Elige a qué idioma traducir cuando toques “Traducir”.</div>
+      <h3>Idioma y traducción</h3>
       <div class="row">
-        <div><div class="lab">Traducir a</div><div class="desc">Idioma destino de los botones “Traducir”.</div></div>
+        <div><label class="lab" for="setLang">Traducir a</label><div class="desc">El idioma al que pasa los titulares el botón «Traducir».</div></div>
         <select class="sel" id="setLang">
           <option value="es">Español</option><option value="en">Inglés</option><option value="pt">Portugués</option>
           <option value="fr">Francés</option><option value="de">Alemán</option><option value="it">Italiano</option>
         </select>
       </div>
       <div class="row">
-        <div><div class="lab">Traducir automáticamente los titulares extranjeros</div><div class="desc">Traduce solo lo que no esté en tu idioma. Puede tardar un poco más al cargar.</div></div>
-        <div class="sw" id="setAuto"></div>
+        <div><div class="lab" id="labAuto">Traducir solos los titulares extranjeros</div><div class="desc">Para eso cada titular en otro idioma se le envía a un traductor de internet.</div></div>
+        <button class="sw" id="setAuto" role="switch" aria-checked="false" aria-labelledby="labAuto"></button>
       </div>
     </div>
 
     <div class="card">
-      <h3>🤖 Traducción y resúmenes con IA <span style="font-size:11px;font-weight:700;color:var(--gris);background:var(--hueso);padding:3px 8px;border-radius:6px">opcional</span></h3>
-      <div class="sub">Con tu propia clave de Anthropic, Prisma traduce con más calidad y puede resumir una noticia en 3 líneas neutrales. La clave se guarda <b>solo en este dispositivo</b>, nunca dentro del archivo.</div>
-      <input class="txin" id="setKey" type="password" placeholder="sk-ant-... (opcional)" autocomplete="off">
-      <div class="row" style="border:none;padding-top:12px">
-        <div class="desc">Consíguela en console.anthropic.com. Si la dejas vacía, Prisma usa traductores gratuitos.</div>
-        <button class="btn btn-negro btn-sm" id="btnSaveKey">Guardar clave</button>
+      <h3>Inteligencia artificial, si quieres</h3>
+      <p class="sub">Con tu propia clave de Anthropic, Prisma traduce mejor y puede escribir el resumen del día. La clave se queda en este aparato y se borra con «Borrar todo».</p>
+      <div class="conboton">
+        <input class="txin" id="setKey" type="password" placeholder="sk-ant-…" aria-label="Clave de Anthropic" autocomplete="off">
+        <button class="btn btn-negro" id="btnSaveKey">Guardar clave</button>
       </div>
+      <p class="desc">Se consigue en console.anthropic.com. Sin clave, Prisma traduce con servicios gratuitos.</p>
     </div>
 
-    <div class="card">
-      <h3>🔌 Conexión a las fuentes</h3>
-      <div class="sub">Los medios bloquean la lectura directa desde el navegador (CORS). Prisma usa un “puente” público para leer los RSS. Si uno falla, prueba otro.</div>
+    <div class="card medios-on">
+      <h3>Medios encendidos</h3>
+      <p class="sub">Apaga los que no quieras ver en la portada ni en el mapa.</p>
+      <div class="conboton">
+        <div class="search"><svg class="i"><use href="#i-buscar"/></svg><input id="qSrc" type="search" placeholder="Buscar un medio" aria-label="Buscar un medio para encender o apagar" autocomplete="off"></div>
+        <button class="btn btn-ghost" id="btnSrcTodos">Encender todos</button>
+      </div>
+      <div class="srcpick" id="srcpick"></div>
+    </div>
+
+    <details class="card">
+      <summary><h3>Conexión, para quien sepa montarla</h3></summary>
+      <p class="sub">La portada sale de un archivo que prepara un robot de Prisma, así que normalmente no hay que tocar nada. Dos búsquedas sí necesitan un intermediario: la de tu pueblo en Google Noticias y la de rumores viejos. Los públicos suelen estar caídos.</p>
       <div class="row">
-        <div><div class="lab">Puente (proxy) de lectura</div><div class="desc">“Automático” prueba varios en orden hasta que uno funcione.</div></div>
+        <div><label class="lab" for="setProxy">Intermediario público</label><div class="desc">«Automático» los prueba en orden hasta que uno conteste.</div></div>
         <select class="sel" id="setProxy">
-          <option value="auto">Automático (recomendado)</option>
+          <option value="auto">Automático</option>
           <option value="corsproxy">CorsProxy</option>
           <option value="allorigins">AllOrigins</option>
           <option value="codetabs">CodeTabs</option>
           <option value="corseu">cors.eu.org</option>
-          <option value="direct">Sin puente (directo)</option>
+          <option value="direct">Ninguno</option>
         </select>
       </div>
-      <div class="row" style="display:block">
-        <div class="lab">🛡️ Tu puente propio (Cloudflare Worker) — máxima fiabilidad</div>
-        <div class="desc" style="margin:4px 0 8px">Con tu propio puente, Prisma NUNCA depende de servicios públicos que se saturan. Es gratis (100.000 lecturas/día). Sigue el archivo <b>DESPLEGAR-PUENTE.txt</b> (5 min) y pega aquí la URL de tu worker.</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <input class="txin" id="setWorker" type="url" placeholder="https://prisma-puente.tu-usuario.workers.dev/" style="flex:1;min-width:220px">
-          <button class="btn btn-negro btn-sm" id="btnSaveWorker">Guardar puente</button>
-        </div>
+      <div class="lab">Tu propio puente en Cloudflare</div>
+      <p class="desc">Es gratis hasta 100.000 lecturas al día. Se monta siguiendo el archivo DESPLEGAR-PUENTE.txt del proyecto; aquí se pega su dirección.</p>
+      <div class="conboton">
+        <input class="txin" id="setWorker" type="url" placeholder="https://prisma-puente.tu-usuario.workers.dev" aria-label="Dirección de tu puente">
+        <button class="btn btn-negro" id="btnSaveWorker">Guardar puente</button>
       </div>
-    </div>
+    </details>
 
     <div class="card">
-      <h3>🗂️ Fuentes activas</h3>
-      <div class="sub">Enciende o apaga los medios que ves en la Portada y el Mapa.</div>
-      <div class="srcpick" id="srcpick"></div>
-    </div>
-
-    <div class="card">
-      <h3>💾 Tus datos</h3>
-      <div class="sub">Prisma guarda tus preferencias y guardados solo en este navegador. Nada se sube a ningún servidor.</div>
-      <div class="row">
-        <div><div class="lab">Respaldo</div><div class="desc">Exporta o restaura tus ajustes y noticias guardadas.</div></div>
-        <div style="display:flex;gap:8px">
-          <button class="btn btn-ghost btn-sm" id="btnExport">Exportar</button>
-          <button class="btn btn-ghost btn-sm" id="btnImport">Importar</button>
-          <button class="btn btn-ghost btn-sm" id="btnClear" style="color:var(--rojo)">Borrar</button>
-        </div>
+      <h3>Tus datos</h3>
+      <p class="sub">Preferencias, noticias guardadas, municipios y reportes. Nada se sube a ningún servidor.</p>
+      <div class="filters">
+        <button class="btn btn-ghost" id="btnExport">Exportar una copia</button>
+        <button class="btn btn-ghost" id="btnImport">Restaurar una copia</button>
+        <button class="btn btn-ghost" id="btnClear">Borrar todo</button>
       </div>
     </div>
-
-    <div class="note">
-      <b>Prisma</b> no aloja ni copia el contenido: solo enlaza y muestra los titulares y extractos que cada medio publica en sus RSS, y abre el original en su sitio. Las clasificaciones de sesgo son de terceros. Hecho para <b>Joan te presta · Plaza</b>.
     </div>
   </section>
 
-  <!-- barra de radio flotante -->
-  <div class="radiobar" id="radiobar">
-    <button class="pp" id="rbToggle">▶</button>
-    <div class="meta">
-      <div class="nm" id="rbName">—</div>
-      <div class="st" id="rbState"><span class="eq"><i></i><i></i><i></i><i></i></span> En vivo</div>
-    </div>
-    <button class="btn btn-sm" id="rbStop" style="background:#3a3d44;color:#fff">✕</button>
-  </div>
-
   <footer>
-    <div>© <span id="yr"></span> <b>Prisma</b> · una plaza de Joan te presta. Fuentes de terceros; el sesgo es orientativo.</div>
-    <div>Datos y preferencias solo en tu dispositivo. · <a href="privacidad.html" style="color:inherit;font-weight:700">Privacidad</a></div>
+    <p>© <span id="yr"></span> Prisma. Enlaza y cita titulares de terceros; no aloja ni copia sus notas. El lado de cada medio es orientativo.</p>
+    <p class="pie-priv"><a href="privacidad.html">Privacidad</a></p>
   </footer>
 
+  </main>
+
+  <!-- la radio sigue sonando mientras se lee otra cosa -->
+  <div class="radiobar" id="radiobar">
+    <button class="pp" id="rbToggle" aria-label="Pausar o reanudar la radio"><svg class="i"><use href="#i-pausa"/></svg></button>
+    <div class="meta"><div class="nm" id="rbName"></div><div class="st" id="rbState">Radio en directo</div></div>
+    <button class="ico" id="rbStop" aria-label="Apagar la radio"><svg class="i"><use href="#i-cerrar"/></svg></button>
+  </div>
 </div>
 
-<!-- reproductor de video/short -->
-<div class="modal" id="modal"><div class="box" id="modalBox"><button class="x" id="modalX">×</button><div id="modalInner"></div></div></div>
+<!-- ventana para videos, señales y fichas -->
+<div class="modal" id="modal" role="dialog" aria-modal="true"><div class="box" id="modalBox"><button class="x" id="modalX" aria-label="Cerrar"><svg class="i"><use href="#i-cerrar"/></svg></button><div id="modalInner"></div></div></div>
 <audio id="audio" crossorigin="anonymous"></audio>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status"></div>
 
+<script src="historias.js"></script>
+<script src="portada.js"></script>
+<script src="mapa.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

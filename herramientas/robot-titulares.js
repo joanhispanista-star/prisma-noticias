@@ -3,9 +3,15 @@
 // Por qué existe: el navegador no puede leer casi ningún RSS (CORS), así que
 // Prisma dependía de "puentes" públicos ajenos. Se murieron tres veces; la
 // última, el 14-nov-2026, los cuatro a la vez, y la portada quedó en 15 medios.
-// Un servidor no tiene esa restricción. Este script corre en GitHub cada 20
-// minutos, les pregunta a los 221 medios por su propia puerta y deja UN archivo
-// con los titulares. La app lee ese archivo y ya no depende de ningún puente.
+// Un servidor no tiene esa restricción. Este script corre en GitHub, les pregunta
+// a los 221 medios por su propia puerta y deja UN archivo con los titulares. La
+// app lee ese archivo y ya no depende de ningún puente.
+//
+// CADA CUÁNTO: se le pide a GitHub cada 20 minutos y GitHub lo corre cuando puede.
+// Medido el 25-dic-2026 sobre 100 vueltas: una cada 7 horas de mediana (la mejor,
+// a las 3; la peor, a las 26). Por eso ningún texto de la app promete minutos, y
+// por eso se anota en «directos» qué medios se dejan leer desde el navegador:
+// esos los refresca la propia app al abrirse, sin esperar al robot.
 //
 // El robot no elige ni reescribe nada: copia el titular, el enlace, el resumen
 // y la foto tal como los publica cada medio, con el mismo recorte que hacía la
@@ -16,6 +22,7 @@
 // Sin dependencias a propósito: GitHub lo corre sin instalar nada.
 const fs = require('fs'), path = require('path');
 const DIR = path.join(__dirname, '..');
+const { titularLimpio, letras, ES_INDICE } = require('../historias.js');        // qué es un titular y qué no: la misma regla que la app
 const SALIDA = path.resolve(process.argv[2] || path.join(__dirname, 'salida'));
 
 const UA = 'Mozilla/5.0 (compatible; PrismaNoticias/1.0; +https://joanhispanista-star.github.io/prisma-noticias/)';
@@ -106,7 +113,7 @@ function leerFeed(xml, medioId) {
    teléfono de cada lector. Son 49 direcciones fijas: las lee el robot de una vez.
    No se guarda la miniatura: sale del identificador del video
    (i.ytimg.com/vi/<id>/hqdefault.jpg) y así el archivo pesa la mitad. */
-const VIDEOS_POR_CANAL = 6;
+const VIDEOS_POR_CANAL = 6, SHORTS_POR_CANAL = 4;
 function leerVideos(xml, medioId) {
   const bloques = xml.match(/<entry[\s>][\s\S]*?<\/entry>/gi) || [];
   const salida = [];
@@ -120,18 +127,24 @@ function leerVideos(xml, medioId) {
 }
 /* El 14-nov-2026 YouTube contestaba 404 a TODOS los feeds de canal (por id, por
    usuario y por lista, con cualquier identificación), mientras la página normal
-   del canal respondía bien. Cuando eso pasa no tiene sentido preguntar 49 veces
-   cada 20 minutos: tras 8 errores seguidos se deja de preguntar en esta vuelta.
+   del canal respondía bien. Cuando eso pasa no tiene sentido preguntar canal por
+   canal en cada vuelta: tras 8 errores seguidos se deja de preguntar en esta vuelta.
    En la siguiente se vuelve a probar, así que si el feed regresa, entra solo. */
 let erroresSeguidosYT = 0;
 const YT_CORTE = 8;
 async function canal(o) {
-  if (erroresSeguidosYT >= YT_CORTE) return { id: o.id, videos: [], error: 'no se preguntó: YouTube no está entregando feeds' };
+  if (erroresSeguidosYT >= YT_CORTE) return { id: o.id, videos: [], shorts: [], error: 'no se preguntó: YouTube no está entregando feeds' };
   const r = await pedir('https://www.youtube.com/feeds/videos.xml?channel_id=' + o.yt);
-  if (r.error) { erroresSeguidosYT++; return { id: o.id, videos: [], error: r.error }; }
+  if (r.error) { erroresSeguidosYT++; return { id: o.id, videos: [], shorts: [], error: r.error }; }
   erroresSeguidosYT = 0;
   const videos = leerVideos(r.xml, o.id).sort((a, b) => b.pub - a.pub).slice(0, VIDEOS_POR_CANAL);
-  return { id: o.id, videos, error: videos.length ? null : 'canal sin videos' };
+  /* Los Shorts de verdad. La pestaña Shorts enseñaba los videos normales
+     recortados a lo alto, bajo el letrero «Noticias en 60 segundos». YouTube
+     guarda los cortos de cada canal en una lista aparte, cuyo nombre es UUSH más
+     el código del canal sin «UC». Canal sin cortos → 404, y no es un error. */
+  const s = await pedir('https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH' + o.yt.slice(2));
+  const shorts = s.error ? [] : leerVideos(s.xml, o.id).sort((a, b) => b.pub - a.pub).slice(0, SHORTS_POR_CANAL);
+  return { id: o.id, videos, shorts, error: videos.length ? null : 'canal sin videos' };
 }
 
 /* ---------- los desmentidos: lo último de los verificadores profesionales ----------
@@ -147,11 +160,10 @@ const VERIFICADORES = [
 ];
 const POR_VERIFICADOR = 3;
 /* Google mezcla con los chequeos las páginas de ÍNDICE del propio verificador
-   ("Chequeos: Inchequeable (página 3)", "calabazas Archives", "Article List –
-   Page 3"). No son desmentidos y bajo ese rótulo engañan. La regla mira solo la
-   forma del título —numeración de página, "Archives", "Article List"—, nunca de
-   qué trata: sigue siendo el verificador quien decide qué chequea. */
-const ES_INDICE = /\(p[aá]gina\s*\d+\)|[–-]\s*Page\s*\d+\s*$|\bArchives?\s*$|^Article List\b/i;
+   («Chequeos: Inchequeable (página 3)», «calabazas Archives») y hasta su buscador: el
+   25-dic-2026 las tres de PolitiFact eran la palabra «Search». No son desmentidos y bajo
+   ese rótulo engañan. Pasan por la misma regla que los titulares, que mira la forma y
+   nunca de qué trata: sigue siendo el verificador quien decide qué chequea. */
 function leerGoogle(xml) {                    // un resultado de Google News → {title, link, ts, src}
   const salida = [];
   for (const b of (xml.match(/<item[\s>][\s\S]*?<\/item>/gi) || [])) {
@@ -166,17 +178,34 @@ async function verificador([dominio, idioma]) {
   const url = 'https://news.google.com/rss/search?q=' + encodeURIComponent('site:' + dominio + ' when:20d') + '&hl=' + L[0] + '&gl=' + L[1] + '&ceid=' + L[2];
   const r = await pedir(url);
   if (r.error) return [];
-  return leerGoogle(r.xml).filter(a => !ES_INDICE.test(a.title)).sort((a, b) => b.ts - a.ts)
+  return leerGoogle(r.xml).map(a => Object.assign(a, { title: titularLimpio(a.title, { nombre: dominio.split('.')[0], sitio: dominio, lang: idioma }) }))
+    .filter(a => a.title).sort((a, b) => b.ts - a.ts)
     .slice(0, POR_VERIFICADOR).map(a => Object.assign(a, { d: dominio }));
 }
 
-async function pedir(url) {
+/* Las letras. No todos los feeds vienen en UTF-8: Reforma, Folha y Global Times
+   mandan ISO-8859-1, y leídos como UTF-8 cada tilde se volvía un rombo («ap�s
+   tr�s», en la primera tarjeta de la portada). No basta con creerle a la
+   cabecera, porque muchos servidores mienten; pero un texto con tildes en
+   ISO-8859-1 casi nunca es UTF-8 válido, así que se prueba UTF-8 estricto y, si
+   no cuadra, se usa lo que declara el feed. */
+function decodificar(bytes, tipo) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch (e) { /* no es UTF-8 */ }
+  const inicio = Buffer.from(bytes.slice(0, 300)).toString('latin1');
+  const dice = [(String(tipo || '').match(/charset=["']?([^;"'\s]+)/i) || [])[1], (inicio.match(/encoding=["']([^"']+)/i) || [])[1]]
+    .find(x => x && !/^utf-?8$/i.test(x));
+  try { return new TextDecoder(dice || 'windows-1252').decode(bytes); } catch (e) { return new TextDecoder('windows-1252').decode(bytes); }
+}
+const ORIGEN = 'https://joanhispanista-star.github.io';      // desde dónde pide la app: para saber quién la deja leer en directo
+async function pedir(url, comoLaApp) {
   const c = new AbortController(); const to = setTimeout(() => c.abort(), ESPERA);
   try {
-    const r = await fetch(url, { signal: c.signal, redirect: 'follow',
-      headers: { 'User-Agent': UA, 'Accept': 'application/rss+xml,application/atom+xml,application/xml,text/xml,*/*' } });
+    const cabeceras = { 'User-Agent': UA, 'Accept': 'application/rss+xml,application/atom+xml,application/xml,text/xml,*/*' };
+    if (comoLaApp) cabeceras.Origin = ORIGEN;
+    const r = await fetch(url, { signal: c.signal, redirect: 'follow', headers: cabeceras });
     if (!r.ok) return { error: 'responde ' + r.status };
-    return { xml: await r.text() };
+    const permiso = r.headers.get('access-control-allow-origin');
+    return { xml: decodificar(await r.arrayBuffer(), r.headers.get('content-type')), directo: permiso === '*' || permiso === ORIGEN };
   } catch (e) { return { error: e.name === 'AbortError' ? 'no contesta en ' + ESPERA / 1000 + ' s' : ((e.cause && e.cause.code) || e.message) }; }
   finally { clearTimeout(to); }
 }
@@ -184,15 +213,22 @@ async function pedir(url) {
 async function medio(o) {
   let ultimo = 'sin RSS en el catálogo';
   for (const url of (o.rss || [])) {
-    const r = await pedir(url);
+    let r = await pedir(url, true);
+    if (r.error) r = await pedir(url);               // hay servidores que rechazan un Origin que no conocen
     if (r.error) { ultimo = r.error; continue; }
     let items = leerFeed(r.xml, o.id);
     if (!items.length) { ultimo = 'feed vacío'; continue; }
+    items = items.map(a => Object.assign(a, { title: titularLimpio(a.title, o), desc: letras(a.desc) })).filter(a => a.title);
+    if (!items.length) { ultimo = 'el feed solo trae páginas de sección'; continue; }
+    // Sin fecha no se sabe si es de hoy. El único feed que venía así, el 25-dic-2026, era el
+    // viejo de CNN: seis anuncios de tarjetas de crédito de 2022 pasando por titulares.
+    items = items.filter(a => a.ts);
+    if (!items.length) { ultimo = 'el feed no dice de cuándo es cada noticia'; continue; }
     const limite = Date.now() - MAX_DIAS * 864e5;
-    // sin fecha (ts=0) se conserva: hay feeds que no la mandan y sus noticias son de hoy
-    items = items.filter(a => !a.ts || a.ts >= limite).sort((a, b) => b.ts - a.ts).slice(0, POR_MEDIO);
+    items = items.filter(a => a.ts >= limite).sort((a, b) => b.ts - a.ts).slice(0, POR_MEDIO);
     if (!items.length) { ultimo = 'solo noticias de hace más de ' + MAX_DIAS + ' días'; continue; }
-    return { id: o.id, items, via: /news\.google\./.test(url) ? 'google' : 'propio' };
+    // «directo» solo si es su primera dirección: es la que la app va a pedir
+    return { id: o.id, items, via: /news\.google\./.test(url) ? 'google' : 'propio', directo: !!r.directo && url === o.rss[0] };
   }
   return { id: o.id, items: [], error: ultimo };
 }
@@ -212,7 +248,8 @@ async function main() {
   const conCanal = CAT.filter(o => o.yt), canales = []; let j = 0;
   await Promise.all(Array.from({ length: 5 }, async () => { while (j < conCanal.length) canales.push(await canal(conCanal[j++])); }));
   canales.sort((a, b) => orden[a.id] - orden[b.id]);
-  const videos = canales.flatMap(c => c.videos);
+  const shorts = canales.flatMap(c => c.shorts), esCorto = new Set(shorts.map(v => v.vid));
+  const videos = canales.flatMap(c => c.videos).filter(v => !esCorto.has(v.vid));      // el feed del canal los trae revueltos
 
   const desmentidos = (await Promise.all(VERIFICADORES.map(verificador))).flat();
   const doc = {
@@ -220,8 +257,10 @@ async function main() {
     generado: new Date().toISOString(),
     medios: con.map(r => r.id),                                  // quiénes respondieron en esta vuelta
     faltan: Object.fromEntries(sin.map(r => [r.id, r.error])),   // y quiénes no, con su motivo
+    directos: con.filter(r => r.directo).map(r => r.id),         // a quiénes puede leer la app sin intermediario
     items,
     videos,                                                      // {vid,title,pub,outlet}: lo último de cada canal
+    shorts,                                                      // lo mismo, pero de su lista de Shorts
     desmentidos,                                                 // {title,link,ts,src,d}: lo último de cada verificador
   };
   if (!fs.existsSync(SALIDA)) fs.mkdirSync(SALIDA, { recursive: true });
@@ -233,6 +272,9 @@ async function main() {
   console.log('  medios con noticias : ' + con.length + ' de ' + CAT.length + '   (' + (con.length - porGoogle) + ' por su RSS, ' + porGoogle + ' por Google News)');
   console.log('  titulares           : ' + items.length);
   console.log('  con foto            : ' + Math.round(items.filter(a => a.img).length / (items.length || 1) * 100) + ' %');
+  console.log('  se leen en directo  : ' + doc.directos.length + ' (la app los refresca al abrirse)');
+  console.log('  letras rotas        : ' + items.filter(a => /\uFFFD|ï¿½|[ÃÂ][\u0080-\u00BF]/.test(a.title + a.desc)).length);
+  console.log('  shorts              : ' + shorts.length + ' de ' + new Set(shorts.map(v => v.outlet)).size + ' canales');
   console.log('  videos              : ' + videos.length + ' de ' + canales.filter(c => c.videos.length).length + ' canales (de ' + conCanal.length + ')');
   console.log('  desmentidos         : ' + desmentidos.length + ' de ' + new Set(desmentidos.map(x => x.d)).size + ' verificadores (de ' + VERIFICADORES.length + ')');
   console.log('  peso                : ' + Math.round(cuerpo.length / 1024) + ' KB');
@@ -249,4 +291,4 @@ async function main() {
   if (con.length < 60) { console.error('✖ Solo ' + con.length + ' medios: no se publica esta vuelta.'); process.exit(1); }
 }
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
-module.exports = { leerFeed, leerVideos, leerGoogle, VERIFICADORES, ES_INDICE, texto, foto };
+module.exports = { leerFeed, leerVideos, leerGoogle, decodificar, VERIFICADORES, ES_INDICE, texto, foto };
